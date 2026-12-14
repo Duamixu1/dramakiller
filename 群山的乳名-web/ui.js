@@ -31,7 +31,7 @@ function listen(i){
  sample.play().catch(e=>{if(e.name!=='AbortError'){coast.duck(false);toast('样音未能播放')}})
 }
 let state=null, mode='solo', code='', seats=[],tab='',timer,stored=JSON.parse(sessionStorage.lishan||'null'),pending=false, seen=0, target=-1, choices={}, selected=[], echoTimer, output='', interrupted=false
-let page=0, replyId=null, voting=false
+let page=0, replyId=null, voting=false, secondCase=false
 const toast=m=>{
  const notice=$('#notice')
  if(dialog.open)dialog.append(notice)
@@ -72,11 +72,11 @@ async function act(op,extra={}){
  if(op!=='poll')pending=true
  try{
  const from=state
- const data=await request({...stored,op,stage:state?.stage,version:state?.version,...extra})
+ const data=await request({code:stored?.code,token:stored?.token,op,stage:state?.stage,version:state?.version,...extra})
  if(data.same||data.left||from!==state&&op==='poll')return
  if(state&&data.code===state.code&&data.version<state.version)return
  const changed=!state||state.stage!==data.stage
- const justRevealed=state?.tidePending&&data.matched.includes(2)
+ const justRevealed=data.matched.find(id=>state?.laid?.some(item=>item.id===id)||id===2&&state?.tidePending)
  if(changed){playRite();coast.stage(data.stage);coast.cue('paper')}
  else if(data.waking?.length>state.waking?.length)coast.cue(data.waking.length===2?'wake':sound.printSix&&sound.print?'uncover':'paper')
  else if(data.ritual?.done&&!state.ritual?.done){coast.cue('answer');playRite(10)}
@@ -84,24 +84,30 @@ async function act(op,extra={}){
  else if(data.ritual?.end!==state.ritual?.end){coast.cue('chant');playRite(9)}
  else if(data.matched.length>state.matched.length&&op==='poll')coast.cue('match')
  const sameScene=stored?.token===data.token&&stored.stage===data.stage
- stored={code:data.code,token:data.token,stage:data.stage,page:sameScene?stored.page:0}
+ stored={code:data.code,token:data.token,stage:data.stage,page:sameScene?stored.page:0,
+   draft:sameScene&&!data.ready.includes(data.me)?stored.draft:null}
  sessionStorage.lishan=JSON.stringify(stored)
  state=data
+ if(state.laid)selected=selected.filter(i=>!tableItem(i))
  if(changed){
    page=stored.page||0;replyId=null;voting=false
    stopAudio()
-   selected=[];choices={};output='';clearTimeout(echoTimer);echoTimer=null
+   selected=[];choices=stored.draft?.choices||{};secondCase=!!stored.draft?.secondCase
+   output='';clearTimeout(echoTimer);echoTimer=null
    dialog.close();window.scrollTo(0,0)
  }
  draw()
- if(justRevealed){
-   if(tab==='high-water'&&dialog.open)compare(2,true)
-   else if(!dialog.open)main.querySelector('.reunion')?.scrollIntoView({block:'center'})
+ if(justRevealed!=null){
+   if(dialog.open&&['high-water','verify'].includes(tab)&&panel.querySelector('[data-rl-i="'+justRevealed+'"]'))compare(justRevealed,true)
+   else if(!dialog.open&&justRevealed===2)main.querySelector('.reunion')?.scrollIntoView({block:'center'})
  }
+ if(op==='poll'&&dialog.open&&tab==='talk'&&state.shown.includes(Number(panel.dataset.witness)))look(Number(panel.dataset.witness))
+ if(op==='poll'&&dialog.open&&tab==='room')showRoom()
  if(tab==='chat'&&dialog.open)messages()
+ if(op==='poll'&&data.pacts)window.ties?.update(from)
  return true
  }catch(err){toast(err.message==='Failed to fetch'?'连接中断，正在重试':err.message)
- if(/不存在|已释放/.test(err.message)&&op==='poll'){delete sessionStorage.lishan;stored=null;home()}
+ if(/不存在|已释放/.test(err.message)&&['poll','resume'].includes(op)){delete sessionStorage.lishan;stored=null;home()}
  }finally{if(op!=='poll')pending=false}
 }
 function bellPrint(lifted){
@@ -145,6 +151,15 @@ function epilogue(){
  const orchard=count>n/2
  const pages=[{actor:5,art:'boat',orchard,tally:'老街 '+(n-count)+' 票　果园 '+count+' 票',
     text:orchard?'船队托着交织了十六年的根，连成一片小小的浮岛。孩子们把学堂的牌子挂到了树荫下。':'老街被轻轻托进船坞。大半个果园滑向海里，奶奶往围裙里塞满了去年晒干的梨核。',next:'潮水退去'}]
+ const settled=(state.pacts||[]).filter(p=>['kept','broken'].includes(p.status))
+ if(settled.length){
+   const mine=settled.filter(p=>p.response)
+   const broken=settled.filter(p=>p.status==='broken')
+   const memory=mine.find(p=>p.status==='broken')||mine[0]
+   pages.push({actor:memory?.from??broken[0]?.from??settled[0].from,art:memory?.status||'bound',
+     text:'潮水退了。'+(broken.length?'有 '+broken.length+' 根红绳松了。':'没有一根红绳松开。'),
+     after:memory?roles[memory.from]+'对'+roles[memory.to]+'说，“'+memory.response+'”':'',next:'再望向岸边'})
+ }
  for(const [i,[,kept]] of Object.entries(final)){
    if(kept)pages.push({actor:Number(i),text:consequences[i],next:'再往岸边看'})
  }
@@ -164,6 +179,7 @@ function storySheet(s){
    if((art==='book'||art==='open')&&window.springLedger)image=springLedger(art==='open')
    if((art==='pear'||art==='bite')&&window.printPear)image=printPear(art==='bite')
    if(art==='boat'&&window.lastTide)image=lastTide(beat.orchard,!!state.final[3]?.[1])
+   if(['kept','broken','bound'].includes(art)&&window.promiseKnot)image=touchArt(promiseKnot(art),'ties','看全桌的红绳')
  }
  if(art==='book'||art==='pear')image=touchArt(image,'forward',next)
  const count=String(page+1).padStart(2,'0')+' / '+String(pages.length).padStart(2,'0')
@@ -172,9 +188,11 @@ function storySheet(s){
  const html='<h2>'+(s===0?'春天的最后一座山':'今年的梨')+'</h2>'+
   '<section class="leaf" aria-live="polite" data-leaf="'+(art||'words')+'">'+
   (tally?'<small>'+tally+'</small>':'')+(speech?'<blockquote>“'+speech+'”</blockquote>':'')+
-  image+'<p>'+text+'</p>'+(after?'<p class="after">'+after+'</p>':'')+'</section>'+
+  image+'<p>'+text+'</p>'+(after?'<p class="after">'+after+'</p>':'')+
+  (['kept','broken','bound'].includes(art)?btn('ties','看全桌的红绳','link','question'):'')+'</section>'+
   '<div class="turn">'+btn('back','上一页','arrow-left','tool',!page)+'<small>'+count+'</small>'+control+'</div>'+
-  (!next&&s===0?btn('script','读我的角色本','scroll-text','read-role'):'')
+  (!next&&s===0?btn('script','读我的角色本','scroll-text','read-role'):'')+
+  (s===5?btn('debrief','回看两案','scroll-text','read-role'):'')
  return {html,actor,mood}
 }
 function turnPage(by){
@@ -200,14 +218,41 @@ function debrief(){
  modal('两案揭晓 · '+hit+' / 2',
   '<details open name="finding"><summary>换页的人 · 砾生</summary><p>砾生把小满担保救援船的真印缝进了册子。他怕听不见声音的女儿离开这座山，再也感受不到哄她入睡的心跳。</p></details>'+
   '<details name="finding"><summary>代答的人 · 槐婆婆</summary><p>槐婆婆只求过小半多睡一个冬天。第二年，她去敲门请人搬走，第一户给了她梨汤，第二户请她给孩子取名。第三家，她没再敲。</p><p>十五个春天，她都用旧叶替小半答了“好”。</p></details>'+
-  '<details name="finding"><summary>春祭指认</summary>'+Object.entries(votes).map(([i,v])=>'<p>'+roles[i]+'　换页 · '+roles[v[0]]+'　代答 · '+roles[v[1]]+'</p>').join('')+'</details>','finding')
+  '<details name="finding"><summary>春祭指认</summary>'+Object.entries(votes).map(([i,v])=>'<h4>'+roles[i]+'</h4>'+voteText(v)).join('')+'</details>','finding')
+}
+function voteText(v){
+ return ['换页','代答'].map((act,idx)=>'<p>'+act+' · '+roles[v[idx]]+(v[2+idx]!=null?'　<small>据 '+roles[v[2+idx]%4]+' 的「'+state.clues[v[2+idx]][0]+'」</small>':'')+'</p>').join('')
+}
+function saveDraft(){
+ if(state.stage===3&&!state.ready.includes(state.me)){
+   stored.draft={choices,secondCase}
+   sessionStorage.lishan=JSON.stringify(stored)
+ }
+ draw()
+}
+function verdict(){
+ const {me,ready,ownVote,clues}=state
+ const first=ownVote?.[0]??choices.id,second=ownVote?.[1]??choices.second
+ const slip=sound.print&&window.verdictSlip?verdictSlip(roles[first]||'',roles[second]||'',!!ownVote):''
+ if(ready.includes(me))return '<h2>指认已封存</h2>'+slip+(ownVote?voteText(ownVote):'')+advance('等候其他人')
+ const key=secondCase?'second':'id',source=secondCase?'answer':'paper'
+ const index=choices[source]
+ const sources=[0,1,2,3].filter(i=>i!==me).map(i=>i+(secondCase?4:0))
+ const cites=sources.map(i=>'<button type="button" class="citation" aria-pressed="'+(i===index)+'" data-act="'+source+':'+i+'">'+relics.icon(i)+'<span>'+clues[i][0]+'<small>'+roles[i%4]+'</small></span></button>').join('')
+ const disabled=choices[key]==null||index==null
+ const footer=secondCase?btn('caseBack','回看换页案','arrow-left')+advance('封存两案',disabled):btn('caseForward','再看代答案','arrow-right','primary',disabled)
+ return '<h2>是谁替谁做了决定？</h2>'+slip+
+   choice(secondCase?'谁替梨山答了话？':'换页的人是谁？',key,roles)+
+   '<h4>你信谁的证物？</h4><div class="citations">'+cites+'</div>'+
+   '<div class="cited" aria-live="polite">'+(index==null?'':'<p>'+clues[index][1]+'</p>')+'</div>'+
+   '<div class="turn">'+footer+'</div>'
 }
 function audience(){
  const {me,questions,asked,otherQuestions=[],waking,ready}=state
  if(voting){
    return '<h2>最后一潮</h2><p>所有人都能上岸。最后一潮只能整片带走老街或果园，平票时老街先装船。</p>'+
    (ready.includes(me)?'':choice('托住什么？','id',['老街','果园'])+choice(state.promise+'？','pledge',['我愿意','这次不行']))+
-   advance('写下结局',choices.id==null||choices.pledge==null)+btn('return','回到小半身边','arrow-left')
+   (state.pacts?window.ties?.receipt(choices.id)||'':'')+advance('写下结局',choices.id==null||choices.pledge==null)+btn('return','回到小半身边','arrow-left')
  }
  const focus=replyId??asked.at(-1)
  const personal=focus>=4&&focus!==4+me
@@ -231,11 +276,12 @@ function draw(){
  tools.innerHTML=(solo?'':btn('room',code,'hash','glass'))+(s>=0?btn('script',roles[me],emblems[me],'glass'):'')+(solo?'':btn('chat','传话'+(state.chat.length>seen?' · '+(state.chat.length-seen):''),'messages-square','glass'))+(s>=1?btn('archive','证物簿','notebook-tabs','glass'):'')+btn('exit','回到首页','house','tool glass')
  let h=''
  tools.insertAdjacentHTML('afterbegin',ambientButton())
+ if(s>=1&&state.pacts&&window.ties)tools.querySelector('[data-act=exit]').insertAdjacentHTML('beforebegin',ties.link())
  if(s===-1)h='<h2>等潮，也等人</h2><p>房间号　<b>'+code+'</b></p>'+roles.map((r,i)=>'<p>'+icon(emblems[i])+'　'+r+'　'+(seats[i]?i===me?'你':'已入座':'等候中')+'</p>').join('')+btn('leave','释放座位','log-out')
  const sheet=s===0||s===5?storySheet(s):null
  if(sheet)h=sheet.html
  if(s===1||s===2)h=investigation(s)
- if(s===3)h='<h2>是谁替谁做了决定？</h2><p>落潮前，把两个名字交给春祭司仪。</p>'+choice('换页的人是谁？','id',roles)+choice('谁替梨山答了话？','second',roles)+advance('封存指认',choices.id==null||choices.second==null)
+ if(s===3)h=state.laid?verdict():'<h2>是谁替谁做了决定？</h2>'+choice('换页的人是谁？','id',roles)+choice('谁替梨山答了话？','second',roles)+advance('封存指认',choices.id==null||choices.second==null)
  const asleep=s===4&&state.waking?.length<2
  if(asleep)h=bellScene()
  if(s===4&&!asleep)h=audience()
@@ -251,7 +297,9 @@ function draw(){
  const markup='<div class="label">'+(solo?'单人试演':'四人春祭')+'　/　'+(['候场','序章','第一幕 · 手印','第二幕 · 山的回答','第三幕 · 对质','第四幕 · 唤醒','尾声'][s+1])+'</div>'+h
  // A chat poll or a second player reading ahead must not restart the illustration.
  if(!article.hasChildNodes()||lastMarkup!==markup){
+   const sealed=state.ownVote&&article.querySelector('.verdict-slip')
    article.innerHTML=markup
+   if(sealed&&lastMarkup.includes('指认已封存'))article.querySelector('.verdict-slip')?.replaceWith(sealed)
    lastMarkup=markup
  }
  if(!keepCast){
@@ -274,7 +322,7 @@ function ritual(){
   const cut=r.by!==null
   line='<small>槐婆婆</small>“梨山婆婆，今年还肯不肯……”'
   if(cut)line='<small>'+roles[r.by]+' · 插话</small>“等一下！现在是谁在说话？”'
-  if(r.done)line='<small>'+(cut?'奶奶收了声。':'再留我们住一年？')+'</small>“好。” 一声喷嚏。'+(cut?'奶奶转过身，那声音也跟着她移到了右边。':'')
+  if(r.done)line='<small>'+(cut?'奶奶收了声。':'再留我们住一年？')+'</small>“好。” 一声喷嚏。'+(cut?'奶奶转过身，那声音也跟着她的右袖移到了另一边。':'蓼蓼偏过头。“再听一遍，这回你打断她。”')
  }
  const live=r&&!r.done
  return '<blockquote id="line">'+line+'</blockquote>'+btn('start',r?'重演问山':'听祭词','audio-lines','',live||state.ready.length)+' '+btn('interrupt','插话','hand',live?'primary':'',!live||r.by!==null)
@@ -283,6 +331,7 @@ function testimony(t){
  return '<div class="testimony"><small>'+roles[t.from]+' 问 '+roles[t.id%4]+'</small>'+t.prompt+(t.reply?'<blockquote>'+t.reply+'</blockquote>':'')+'</div>'
 }
 function interview(id){
+ panel.dataset.witness=id
  const q=state.interviews[id]
  if(!q)return dialog.close()
  const asked=q.requested.includes(state.me)
@@ -290,14 +339,18 @@ function interview(id){
  const proof=q.challenge?btn('proof:'+id,q.challenge,'scale','question'):''
  const last=state.record.findLast(t=>t.id===id)
  modal(roles[id%4]+' · '+(q.avoid?'追问':'对质'),portrait(id%4,'speaking',q.avoid?'listen':'talk')+(last?testimony(last):text)+
-   (asked?'<small>已提出查验，等候另一位见证人。</small>':proof+btn('press:'+id,q.ask,'messages-square','question')),'talk')
+   (asked?'<small>已提出查验，等候另一位见证人。</small>':proof+btn('press:'+id,q.ask,'messages-square','question'))+
+   (state.pacts&&state.solo&&window.ties?ties.hook(id):''),'talk')
 }
 function investigation(s){
  const {solo,me,clues,shown,matched,pairs,echo}=state
  let h=s===1?'<h2>墨怎么已经干了？</h2><p>槐婆婆把册子翻回最后一页。“昨晚我缝上去的明明是张白纸。”</p>':'<h2>山会听见吗？</h2><p>槐婆婆朝梨山行了一礼。蓼蓼悄悄提醒你，“问她一句只有今天才知道的事。”</p><blockquote id="line">'+(output||(echo?'“好。” 同一声喷嚏，从袖口传来。':'桥上的人都在等山开口。'))+'</blockquote>'+btn('start',echo?'重演问山':'听祭词','audio-lines','',!echo&&!!echoTimer)+' '+btn('interrupt','插话','hand','',!echoTimer||interrupted)
  if(state.interviews){
-   if(s===2)h=h.split('<blockquote')[0]+ritual()
-   if(state.tidePending)h+='<p>砾生把船撑到桥下。水面只露着一截绳结。</p>'+btn('tide','到桥下看一眼','waves','primary')
+   if(s===2){
+     h=h.split('<blockquote')[0]+ritual()
+     if(state.laid&&!echo)return h
+   }
+   if(!state.laid&&state.tidePending)h+='<p>砾生把船撑到桥下。水面只露着一截绳结。</p>'+btn('tide','到桥下看一眼','waves','primary')
    if(s===2&&matched.includes(2))h+='<figure class="reunion"><img class="reveal" src="'+tidePicture()+'" alt="海水退去，桥下的手腕和小满戴着同样的红绳"><figcaption>“小满，这个结，单手一拽就开了。”</figcaption></figure>'
    const last=state.record.filter(t=>Math.floor(t.id/4)===s-1).at(-1)
    if(last&&!solo)h+=testimony(last)+(!last.reply&&last.id%4===me&&!shown.includes(last.id)?btn('respond:'+last.from,'公开回应','messages-square'):'')
@@ -308,9 +361,12 @@ function investigation(s){
    const up=shown.includes(i),mine=i%4===me
    const q=state.interviews?.[i]
    const status=mine?'我的 · 待出示':q?.requested.length?'查验 1 / 2':q?.challenge?'举证追问':q?.avoid?'继续追问':solo?'询问':'要求查验'
-   h+='<button data-act="clue:'+i+'" class="evidence '+(selected.includes(i)?'picked':'')+'" aria-pressed="'+selected.includes(i)+'">'+(up||mine?relics.icon(i):portrait(i%4))+'<span>'+(up||mine?c[0]:roles[i%4])+'<small>'+(up?(selected.includes(i)?'已选中':roles[i%4]+' · 已公开'):status)+'</small></span></button>'
+   const item=state.laid&&tableItem(i)
+   const detail=!up?status:selected.includes(i)?'已选中':roles[i%4]+' · '+(item?item.verified?'已核对':'待核对':'已公开')
+   h+='<button data-act="clue:'+i+'" class="evidence '+(selected.includes(i)?'picked':item?.verified?'checked':'')+'" aria-pressed="'+selected.includes(i)+'">'+(up||mine?relics.icon(i):portrait(i%4))+'<span>'+(up||mine?c[0]:roles[i%4])+'<small>'+detail+'</small></span></button>'
  })
- h+='</div><div class="actions">'+btn('match','核对两件证物','combine','',selected.length!==2)+btn('archive','翻阅证言','book-open')+'</div>'
+ h+='</div><div class="actions">'+(matched.length<2*s?btn('match',selected.length===1?'再选一件':'核对两件证物','combine',selected.length===2?'primary':'',selected.length!==2):'')+btn('archive','翻阅证言','book-open')+'</div>'
+ for(const item of state.laid||[])h+=btn('verify:'+item.id,(item.from===me?'我':roles[item.from])+'摆好了证物 · '+item.title,'hand','question primary')
  for(const i of matched)if(i>=2*(s-1))h+=btn('review:'+i,pairs[i][2],'scan-eye','question')
  return h+advance(s===1?'前往梨园':'当面对质',matched.length<2*s||s===2&&(!echo||state.ritual&&!state.ritual.done))
 }
@@ -329,24 +385,41 @@ function echoStart(){
  },4200)
  draw()
 }
+function tableItem(id){
+ const done=state.matched.find(i=>state.pairs[i].slice(0,2).includes(id))
+ return done!=null?{id:done,verified:true}:state.laid.find(item=>item.items.includes(id))
+}
 function highWater(){
  modal('桥下的绳结',relics.compare(2)+'<p>“别急着扯红绳。潮水一退，就看得见了。”</p>','high-water')
+}
+function inspectPair(i){
+ if(state.pairs[i])return compare(i)
+ const item=state.laid.find(x=>x.id===i)
+ if(!item)return
+ if(i===2)return highWater()
+ modal(item.title,relics.compare(i)+'<p>'+item.items.map(j=>state.clues[j][0]).join(' · ')+'</p>','verify')
 }
 function compare(i,justRevealed=false){
  const pair=state.pairs[i]
  const tide=i===2&&sound.print
  const reveal=tide?'<section class="tide-turn"><img src="'+tidePicture()+'" class="reveal" alt="退潮的红桥"><div class="tide-sheet" aria-hidden="true"></div></section>':''
  const classic=i===2&&!sound.print?'<img class="reveal" src="/lowtide.png" alt="退潮的红桥">':''
- if(justRevealed&&tab==='high-water'&&dialog.open){
+ if(justRevealed&&dialog.open){
    panel.querySelector('h3').textContent=pair[2]
    panel.querySelector('p').remove()
    panel.insertAdjacentHTML('beforeend',reveal+classic+'<p class="discovery">'+pair[3]+'</p>')
-   tab=dialog.dataset.tab='reveal'
+   tab=dialog.dataset.tab=i===2?'reveal':'compare'
    const button=panel.querySelector('[data-rl="compare"]')
    if(button.getAttribute('aria-pressed')==='false')button.click()
    return
  }
  modal(pair[2],relics.compare(i)+reveal+classic+'<p class="discovery">'+pair[3]+'</p>',i===2?'reveal':'compare')
+}
+function look(id){
+ modal(state.clues[id][0],relics.inspect(id)+'<p>'+state.clues[id][1]+'</p>'+btn('archive','证物簿','arrow-left'))
+}
+function showRoom(){
+ modal('春祭 · '+state.code,roles.map((r,i)=>'<p>'+r+'　'+(!state.seats[i]?'空位':state.ready.includes(i)?'已准备':'已入座')+'</p>').join(''),'room')
 }
 function archive(){
  const notes=state.shown.map(i=>'<button class="entry" data-act="look:'+i+'">'+relics.icon(i)+'<span>'+roles[i%4]+' · '+state.clues[i][0]+'</span>'+icon('scan-eye')+'</button>').join('')
@@ -366,9 +439,17 @@ function privateScript(){
  const visible=sections.filter(section=>!['第一轮','第二轮','最后'].includes(section.title)||sections.indexOf(section)<=sections.indexOf(current))
  const body=[current,...visible.filter(section=>section!==current)].filter(Boolean).map(({title,lines},i)=>
    '<details name="role-page" '+(!i?'open':'')+'><summary>'+title+'</summary>'+lines.map(t=>'<p>'+t+'</p>').join('')+'</details>').join('')
- modal(roles[me]+' · 私人角色本',body,'script')
+ modal(roles[me]+' · 私人角色本',body+(state.motive?'<details name="role-page"><summary>最后一潮，我想保住什么？</summary><p>'+state.motive+'</p></details>':''),'script')
 }
 document.addEventListener('click',async e=>{
+ const plate=e.target.closest('[data-rl="compare"]')
+ if(state?.laid&&plate&&['verify','high-water'].includes(tab)){
+   if(plate.getAttribute('aria-pressed')!=='true'||pending)return
+   plate.disabled=true
+   if(!await act('verify',{id:Number(plate.dataset.rlI)}))plate.setAttribute('aria-pressed','false')
+   plate.disabled=false
+   return
+ }
  if(tab==='high-water'&&e.target.closest('[data-rl="compare"]')&&state?.tidePending&&!pending){
    await act('ebb');return
  }
@@ -382,7 +463,14 @@ document.addEventListener('click',async e=>{
  coast.unlock()
  if(['clue','script','archive','look','review','show'].includes(cmd))coast.cue('paper')
  if(['id','second','pledge','seat'].includes(cmd))coast.cue('choose')
+ if(cmd==='whisper'){target=id;cmd='chat'}
  switch(cmd){
+ case 'ties':case 'thread':case 'propose':case 'peer':case 'term':case 'offer':case 'invite':case 'accept':case 'counter':case 'reject':case 'withdraw':
+   return ties.actOn(cmd,k)
+ case 'rethink':dialog.close();return
+ case 'breakPact':
+   if(await act('next',{...choices,pledge:choices.pledge===0,breakPact:true}))dialog.close()
+   return
  case 'demo':
    modal('隔着海峡的声音','<blockquote>小满，你还记得怎么分梨吗？你来切，我先挑。</blockquote><p><small>小半 · 本地合成试音</small></p>'+btn('listen:0','再听一遍','rotate-ccw')+' '+btn('mute','停止','square'))
    listen(0);return
@@ -412,12 +500,13 @@ document.addEventListener('click',async e=>{
  case 'forward':turnPage(1);return
  case 'debrief':debrief();return
  case 'vote':case 'return':voting=cmd==='vote';draw();window.scrollTo(0,0);return
- case 'room':modal('春祭 · '+state.code,roles.map((r,i)=>'<p>'+r+'　'+(!state.seats[i]?'空位':state.ready.includes(i)?'已准备':'已入座')+'</p>').join(''));return
+ case 'room':showRoom();return
  case 'chat':modal('传话','<div id="messages"></div><form id="send"><select aria-label="收件人"><option value="-1">公桌</option>'+roles.map((r,i)=>i===state.me||!state.seats[i]?'':'<option value="'+i+'" '+(target===i?'selected':'')+'>私信 · '+r+'</option>').join('')+'</select><input required maxlength="300" aria-label="消息" placeholder="此刻想说的话"><button aria-label="发送">'+icon('send')+'</button></form>','chat');messages();draw();return
  case 'archive':archive();return
  case 'review':compare(id);return
+ case 'verify':inspectPair(id);return
  case 'tide':highWater();return
- case 'look':modal(state.clues[id][0],relics.inspect(id)+'<p>'+state.clues[id][1]+'</p>'+btn('archive','证物簿','arrow-left'));return
+ case 'look':look(id);return
  case 'hint':modal('蓼蓼的提醒','<p>'+(state.stage===1?'先把票根和船板下的纸放在一起，再核对管钥匙的人和目击者说的时辰。':'趁祭词没念完问一句。比一比两处绳结，再把问叶和答叶放在一起。')+'</p>');return
  case 'respond':target=-1;tools.querySelector('[data-act="chat"]').click();return
  case 'press':case 'proof':{
@@ -431,9 +520,14 @@ document.addEventListener('click',async e=>{
  case 'clue':
    if(!state.shown.includes(id)){
      if(state.interviews?.[id])return interview(id)
-     if(id%4===state.me)modal(state.clues[id][0],relics.inspect(id)+'<p>'+state.clues[id][1]+'</p>'+btn('show:'+id,'放上公桌','hand','primary'))
+     if(id%4===state.me)modal(state.clues[id][0],relics.inspect(id)+'<p>'+state.clues[id][1]+'</p>'+btn('show:'+id,'放上公桌','hand','primary')+
+       (state.confidence&&window.ties?ties.hook(id):''),'mine')
      else{await act('show',{id});if(state.shown.includes(id))modal(roles[id%4],'<p>'+state.clues[id][1]+'</p>')}
      return
+   }
+   if(state.laid){
+     const item=tableItem(id)
+     if(item)return inspectPair(item.id)
    }
    selected=selected.includes(id)?selected.filter(i=>i!==id):[...selected.slice(-1),id]
    draw();return
@@ -445,6 +539,7 @@ document.addEventListener('click',async e=>{
      if(await act('match',{picked})){
        const pair=state.pairs.find(p=>p&&picked.includes(p[0])&&picked.includes(p[1]))
        if(pair)compare(state.pairs.indexOf(pair))
+       else if(state.laid)inspectPair(state.laid.find(x=>x.items.every(i=>picked.includes(i)))?.id)
        else if(state.tidePending)highWater()
      }else draw()
      return
@@ -458,7 +553,11 @@ document.addEventListener('click',async e=>{
  }
  case 'start':if(state.interviews)return act('chant');echoStart();return
  case 'interrupt':if(state.interviews)return act('interrupt');interrupted=true;output='你　“等一下！我手上有几个人？”<br>槐婆婆闭上了嘴。';draw();return
- case 'pledge':case 'id':case 'second':choices[cmd]=id;draw();return
+ case 'caseBack':case 'caseForward':
+   secondCase=cmd==='caseForward';saveDraft();return
+ case 'paper':case 'answer':case 'pledge':case 'id':case 'second':
+   if(state.ready.includes(state.me))return
+   choices[cmd]=id;saveDraft();return
  case 'reply':case 'ask':{
    replyId=id===2?4+state.me:id
    if(state.asked.includes(replyId))draw()
@@ -467,7 +566,9 @@ document.addEventListener('click',async e=>{
    return
  }
  case 'wake':return act('wake',{id})
- case 'next':return act('next',{...choices,pledge:choices.pledge===0})
+ case 'next':
+   if(state.stage===4&&state.pacts&&window.ties?.confirmVote())return
+   return act('next',{...choices,pledge:choices.pledge===0})
  case 'exit':if(state.stage===-1){modal('离开候场？','<p>你的座位将重新开放。</p>'+btn('leave','释放座位','log-out'));return}
  modal('暂别春祭？','<p>在当前标签页可继续本局。另开新局会替换这个入口。</p>'+btn('home','回到首页','house'));return
  case 'home':clearTimeout(echoTimer);echoTimer=null;home();return
@@ -492,11 +593,19 @@ async function init(){
  try{
    const res=await fetch('/sound')
    if(res.ok)sound=await res.json()
+   if(sound.ties){
+     const tag=document.createElement('script')
+     tag.src='/ties.js'
+     await new Promise((resolve,reject)=>{tag.onload=resolve;tag.onerror=reject;document.head.append(tag)})
+   }
    if(sound.print&&!new URLSearchParams(location.search).has('classic')){
      const scripts=['/woodcut.js']
      if(sound.finale)scripts.push('/finale.js')
      if(sound.printSix)scripts.push('/ledger.js','/bell.js','/pear.js')
+     if(sound.printSeven)scripts.push('/verdict.js')
+     if(sound.ties)scripts.push('/knot.js')
      const styles=sound.printSix?['/print.css','/type.css']:['/print.css']
+     if(sound.ties)styles.push('/ties.css')
      await Promise.all([...styles,...scripts].map(src=>new Promise((resolve,reject)=>{
        const css=src.endsWith('.css')
        const tag=document.createElement(css?'link':'script')

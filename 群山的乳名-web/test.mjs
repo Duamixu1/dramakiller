@@ -2,12 +2,13 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 const b=await chromium.launch({channel:'chrome'})
 const errors=[]
+const pacts=!!process.env.PACTS
 async function open(mobile){
  const p=await b.newPage({viewport:mobile?{width:375,height:812}:{width:1366,height:830}})
  if(process.env.STILL)await p.emulateMedia({reducedMotion:'reduce'})
  p.setDefaultTimeout(8000)
  p.on('pageerror',e=>errors.push(e.message))
- await p.goto('http://localhost:'+(process.env.PORT||4333))
+ await p.goto('http://localhost:'+(process.env.PORT||4335))
  await p.locator('[data-act="solo"]').waitFor()
  await p.evaluate(()=>document.fonts.ready)
  assert(await p.evaluate(()=>document.fonts.check('46px SpringBrush','群山的乳名')&&document.fonts.check('19px WenKai','小满')&&document.fonts.check('16px Alegreya','0123 MOSS')))
@@ -92,6 +93,10 @@ async function play(multi){
    assert.equal(await p.locator('dialog details[open] summary').innerText(),round?'第二轮':'第一轮')
    await click(p,'close')
    if(round){
+     assert(await p.evaluate(()=>state.clues.slice(4).every(c=>c===null)&&state.interviews.every(q=>!q)))
+     assert.equal(await p.locator('[data-act="clue:4"]').count(),0)
+     const early=await p.evaluate(()=>request({...stored,op:'show',id:4}).catch(e=>e.message))
+     assert.match(early,/本幕/)
      await click(p,'start')
      if(await p.evaluate(()=>sound.rites))await p.waitForFunction(()=>riteAudio?.currentTime>0)
      await click(multi?pages[2]:p,'interrupt')
@@ -106,6 +111,34 @@ async function play(multi){
    for(let i=0;i<4;i++){
     const q=multi?pages[i]:p
     const id=round*4+i
+    if(pacts&&!round&&multi&&i<2){
+      const other=pages[2]
+      await click(q,'clue:'+id)
+      await click(q,'propose:'+id)
+      await click(q,'peer:2')
+      await click(q,'term:1')
+      await click(q,'offer')
+      await other.waitForFunction(i=>state.pacts.some(row=>row.id===i),id)
+      await other.locator('nav [data-act=ties]').click()
+      await other.locator('[data-act^="thread:"]').first().click()
+      if(!i){
+        await other.waitForTimeout(650)
+        await snap(other,'deal-mobile')
+        await click(other,'counter')
+        await q.locator('[data-act=accept]').waitFor()
+        await q.waitForTimeout(500)
+        await snap(q,'deal-counter')
+        await click(q,'accept')
+      }else await click(other,'accept')
+      for(const side of [q,other]){
+        await side.waitForFunction(id=>state.pacts.some(v=>v.id===id&&v.confidence),id)
+        await side.locator('dialog blockquote').waitFor()
+        await click(side,'close')
+      }
+      await pages[3].waitForFunction(id=>state.shown.includes(id),id)
+      assert.equal(await pages[3].evaluate(()=>state.pacts.length),0)
+      continue
+    }
     if(multi&&i===3){
       for(const witness of [p,pages[1]]){
         await click(witness,'clue:'+id)
@@ -130,7 +163,12 @@ async function play(multi){
           await click(q,'press:'+id)
           await wait(q,'· 追问')
           if(!round&&i===1){await q.waitForTimeout(400);await snap(q,'interview')}
-          await click(q,'press:'+id)
+          if(pacts&&!round&&i===1){
+            await click(q,'invite:'+id)
+            await click(q,'counter')
+            await q.locator('dialog blockquote').waitFor()
+            assert(await q.evaluate(()=>state.pacts[0].status==='bound'&&state.pacts[0].term===1))
+          }else await click(q,'press:'+id)
         }
         await q.waitForFunction(i=>state.shown.includes(i),id)
         await click(q,'close')
@@ -141,6 +179,14 @@ async function play(multi){
    for(let pair of round?[[4,7],[5,6]]:[[0,3],[1,2]]){
     for(let i of pair)await click(p,'clue:'+i)
     await click(p,'match')
+    const item=[0,1,4,5].indexOf(pair[0])
+    await p.locator('[data-rl="compare"]').waitFor()
+    assert(await p.evaluate(i=>!state.pairs[i]&&!state.matched.includes(i)&&state.laid.some(x=>x.id===i),item))
+    if(item===0){
+      await click(p,'close')
+      assert(await p.locator('[data-act=next]').isDisabled())
+      await click(p,'verify:0')
+    }
     if(pair[0]===4){
       await p.locator('dialog[data-tab="high-water"]').waitFor()
       for(const q of pages){
@@ -149,7 +195,13 @@ async function play(multi){
       }
     }
     if(pair[0]!==4)assert(!await p.locator('.discovery').isVisible())
-    await p.locator('[data-rl="compare"]').click()
+    const verifier=multi&&item===0?pages[1]:p
+    if(verifier!==p)await click(verifier,'verify:0')
+    await verifier.locator('[data-rl="compare"]').click()
+    if(verifier!==p){
+      await verifier.locator('dialog .discovery').waitFor()
+      await click(verifier,'close')
+    }
     await p.locator('dialog .discovery').waitFor()
     assert.equal(await p.locator('[data-rl=compare]').getAttribute('aria-pressed'),'true')
     if(pair[0]===5)await snap(p,multi?'leaves':'leaves-phone')
@@ -169,9 +221,36 @@ async function play(multi){
    for(const q of pages)await click(q,'next')
  }
  for(const q of pages){
+   await q.locator('[data-act="id:3"]').waitFor()
+   const me=pages.indexOf(q),cite=(me+1)%4
+   assert.equal(await q.locator('[data-act="paper:'+me+'"]').count(),0)
+   if(q===p){
+     const error=await q.evaluate(async()=>request({...stored,op:'next',stage:3,id:3,second:1,paper:0,answer:5}).catch(e=>e.message))
+     assert.match(error,/同伴/)
+   }
    await click(q,'id:3')
+   assert(await q.locator('[data-act=caseForward]').isDisabled())
+   await click(q,'paper:'+cite)
+   await click(q,'caseForward')
+   if(q===p)await q.reload()
    await click(q,'second:1')
+   await click(q,'answer:'+(4+cite))
+   if(q===p){
+     await click(q,'caseBack')
+     assert.equal(await q.locator('[data-act="paper:1"]').getAttribute('aria-pressed'),'true')
+     await click(q,'caseForward')
+     await snap(p,multi?'verdict':'verdict-phone')
+   }
    await click(q,'next')
+   if(multi&&q===p){
+     await wait(q,'指认已封存')
+     await q.reload()
+     await wait(q,'指认已封存')
+     assert.equal(await q.locator('[data-act="id:3"]').count(),0)
+     assert.deepEqual(await q.evaluate(()=>state.ownVote),[3,1,1,5])
+     await pages[1].waitForFunction(()=>state.ready.includes(0))
+     assert(await pages[1].evaluate(()=>state.votes===null&&!state.ownVote))
+   }
  }
  await wait(p,'沉在梨园下的铃')
  assert.equal(await p.locator('[data-act="ask:2"]').count(),0)
@@ -211,12 +290,32 @@ async function play(multi){
    await click(q,multi?'id:1':'id:0')
    await click(q,'pledge:0')
    await click(q,'next')
+   if(pacts&&q===(multi?pages[2]:p)){
+     await wait(q,'这一票会松开红绳')
+     await snap(q,multi?'deal-warning':'deal-solo')
+     await click(q,'rethink')
+     assert(!await q.evaluate(()=>state.ready.includes(state.me)))
+     await click(q,'next')
+     await click(q,'breakPact')
+   }
  }
  for(const q of pages)await wait(q,'今年的梨')
  await p.locator('.last-tide').waitFor()
  await snap(p,multi?'final':'final-phone')
  assert((await p.locator('article').innerText()).includes(multi?'浮岛':'老街被'))
+ await click(p,'debrief')
+ await wait(p,'砾生把小满')
+ await click(p,'close')
  assert.equal(await p.locator('[data-act=finish]').count(),0)
+ if(pacts){
+   await click(p,'forward')
+   await wait(p,'红绳松了')
+   if(multi){
+     const summary=await pages[3].evaluate(()=>state.pacts)
+     assert.deepEqual(summary.map(item=>item.status),['broken','kept'])
+     assert(summary.every(item=>!item.confidence&&!item.response))
+   }
+ }
  for(let i=0;i<(multi?6:3);i++)await click(p,'forward')
  await p.locator('.print-pear').click()
  await wait(p,'明年想吃')

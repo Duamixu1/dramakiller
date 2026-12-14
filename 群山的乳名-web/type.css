@@ -57,6 +57,17 @@ dialog .testimony{font-size:17px}
 dialog .question{line-height:1.55}
 .evidence .rl-icon,.evidence .portrait,.touch-art>svg{transition:transform .27s ease-out}
 .evidence.picked .rl-icon{transform:translateY(-5px) rotate(-6deg)}
+.play article button.evidence.checked{border-bottom-style:solid}
+.play article button.evidence.checked small{color:#245850}
+.play article button.citation[aria-pressed=true]{background:#d6d7b7;color:var(--ink);box-shadow:inset 0 -3px var(--stamp)}
+.play article button.citation:not([aria-pressed=true]):hover small{color:inherit}
+.play article button.citation{flex-direction:row;min-height:68px;gap:4px;text-align:left}
+.play article button.citation .rl-icon{width:54px;height:47px}
+.play article .cited p{margin:0;padding-block:12px;font-size:18px}
+.play article .cited{min-height:99px}
+.play[data-scene="3"] article h4{margin:14px 0 8px}
+.play[data-scene="3"] article .actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.play[data-scene="3"] article .actions button{padding-inline:0}
 @media (hover:hover){
  .touch-art:hover>svg{transform:translateY(-3px) rotate(-1deg)}
  .evidence:hover:not(.picked) :is(.rl-icon,.portrait){transform:rotate(4deg)}
@@ -89,6 +100,12 @@ dialog .question{line-height:1.55}
  .role strong,.play .scene-cast strong{font-size:29px}
 }
 @media(max-width:650px){
+ .play article button.citation{flex-direction:column;font-size:15px;text-align:center}
+ .play article button.citation .rl-icon{width:46px;height:34px}
+ .play article .cited p{font-size:16px}
+ .play[data-scene="3"] article .actions button{font-size:15px;gap:3px;padding:8px 0}
+ .play[data-scene="3"] article .actions svg{width:14px}
+ .play[data-scene="3"] article h4{font-size:20px}
  .play .view,.play.ebb .view{background-position:64% center;opacity:.085}
  .home .brand{font-size:19px}
  .title p{font-size:18px}

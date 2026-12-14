@@ -33,9 +33,9 @@
       block('M18 20Q70 56 95 98L66 90L69 86Q40 76 29 54L39 59Z',tone)+
       block('M13 12Q55 34 97 98L64 65L48 59L61 59Z',pulp)+
       cuts(39,24,6,9,8,-12)+cuts(31,53,5,10,8,-75)+
-      block('M100 91L78 91L71 147L100 148Z')+
-      block('M100 96L84 96L77 142L100 144Z',back?tone:pulp))+
-      g('translate(100 92)',back?line(right?'M0 34l24 -5':'M-19 38L0 34',pulp,3):pearHalf(right))
+      block('M100 82L70 81L62 151L100 152Z')+
+      block('M100 86L75 87L68 146L100 147Z',back?tone:pulp))+
+      g('translate(100 84) scale(1.22)',back?line(pearCut(right),pulp,3):pearHalf(right))
   }
   const layers=(d,c,w)=>c.map((color,i)=>line(d,color,w[i])).join('')
   const rope=d=>layers(d,['#652b26','#ad3820','#ec6744'],[11,8,4])+line(d,'#ffd196',1.6,'stroke-dasharray="1 6"')
@@ -46,6 +46,9 @@
     line('M28 56H171M27 100H170M66 58V98',green,1)+
     (back?
       label(47,86,'七',22)+line('M78 69h72m-72 9h71m-71 9h54','#b99658',2)+line('M120 44l-7 28 10 44','#fff7da',3):
+      printed()?label(46,86,'冬七',17,green)+
+        block('M81 78L111 63L124 72L139 60L162 78L142 73L134 81L118 71L103 80L105 74Z',jade)+
+        line('M80 86h11m19 0h48M131 91h17',green,2):
       label(45,84,'冬七',16,green)+label(118,85,'冬 渡',23,green))+
     path('M76 115L63 104L88 105L98 85L106 104L129 108L116 115L78 115Z',red,'#82352c',1)+
     line('M33 109H56M142 110H165',red,1.8)
@@ -86,10 +89,12 @@
   const knot=()=>printed()?cord():rope('M16 82Q42 61 94 85C118 97 159 48 173 75C186 104 143 121 102 97S67 21 41 47S52 95 79 87Q141 68 182 106')+
     rope('M79 63Q69 88 84 110M98 66Q88 97 100 103M75 96Q100 75 114 93')+
     path('M172 103L177 95L188 101L185 112Z',gold)+line('M176 99L182 103','#ffe9a7',2)
+  const pearCut=right=>right?'M0 34L22 29':'M-22 39L0 34'
   function pearHalf(right){
     const pear=right?'M0 10C9 11 7 21 16 31Q24 50 0 49':'M0 49Q-27 49 -16 31C-7 18 -11 10 0 10'
     return path(pear,'#fbd977','#7d452c',2)+
-      (right?line('M0 11Q2 3 9 2M0 34L21 29','#764131',2):line('M-9 36L0 34','#764131',2)+path('M0 11Q-9 -1 -15 6Q-11 12 0 11Z',green))
+      line(pearCut(right),'#764131',2.1)+
+      (right?line('M0 11Q2 3 9 2','#764131',2):path('M0 11Q-9 -1 -15 6Q-11 12 0 11Z',green))
   }
   function leaf(right,back){
     if(printed())return blade(right,back)
@@ -136,15 +141,19 @@
     const detail=(cls,part)=>printed()?g('',part,'rl-'+cls):''
     if(i===0)return g('translate(1 -25)',left(ticket(false))+right(
       paper('M15 115L70 118L78 115L127 118L133 115L183 116V173L19 171Z')+
-      path('M76 115L116 116L118 139L96 126L71 139Z',red,'#82352c',1)+
+      path('M76 115L116 115L118 139L96 126L71 139Z',red,'#82352c',1)+
       label(82,160,'冬 渡 担 保',16,green)+
       detail('pasted',path('M24 139L128 137L129 166L24 168Z',pine,pine,2)+label(78,159,'春 祭 见 证',16,pulp)+block('M24 139L37 139L25 149Z',jade))+
-      repeat(7,j=>line('M'+(142+j*2)+' 154q-14 -30 2 -28t7 27',red,1))))
+      repeat(7,j=>line('M'+(142+j*2)+' 154q-14 -30 2 -28t7 27',red,1)))+
+      detail('join',block('M76 112L113 111L115 118L98 116L78 118Z',stamp)))
     if(i===1)return g('translate(-42 -2)',paper('M16 30H270V134H16Z')+label(83,73,'二更　砾生',17)+label(81,108,'三更　交匣',17)+
       line('M25 82H144M154 41V120','#bc804c',2)+
       line('M183 35C172 83 216 103 213 131','#356ba3',6)+
       dot(197,82,31,'#853629')+dot(197,80,26,'#d66841')+dot(197,79,21,'#b63d29')+label(197,85,'封',21,pale)+
-      right(g('translate(108 12) scale(.85)',paper('M43 22H161V136H43Z','#f7da97')+
+      right(detail('witness',paper('M11 24L147 26L260 22L275 29V140L9 138Z')+
+        line('M25 34L260 32L262 131L21 128Z',red,2.5)+
+        g('translate(25 34) scale(.68)',lamp(false)))+
+        g('translate(108 12) scale(.85)',paper('M43 22H161V136H43Z','#f7da97')+
         g('translate(13 3) scale(.87)',g('',key(false),'rl-pendant')))+
         detail('pull',line('M239 46Q277 91 295 60T352 49',stamp,4)+dot(239,46,5,stamp)+dot(239,46,2,pulp))))
     if(i===2)return g('translate(-46 0)',
@@ -159,7 +168,7 @@
       g('',path('M-30 74Q7 66 41 76T113 75T190 75T270 72T340 73V172H-30Z','#318085',green)+
         g('',repeat(4,j=>line('M-5 '+(81+16*j)+'q18 -5 35 0t35 0t35 0m46 0q12 4 41 0t45 0t52 0','#bee4d5',2)),'rl-swash'),'rl-water'))
     return left(leaf(false,false))+right(leaf(true,false))+
-      detail('nick',line('M90 128L121 121',pine,3,'pathLength="1" stroke-dasharray="1"'))
+      detail('nick',g('translate(100 84) scale(1.22)',line('M-22 39L22 29',pine,3,'pathLength="1" stroke-dasharray="1"')))
   }
   // Map the existing copperplate drawing onto three inks and unprinted paper.
   const tones=new Map([

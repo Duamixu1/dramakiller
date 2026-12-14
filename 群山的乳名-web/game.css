@@ -43,6 +43,11 @@ blockquote{margin:18px 0;padding:5px 0 5px 18px;border-left:2px solid #c28055;fo
 .turn{display:flex;align-items:center;gap:10px;margin:12px 0}
 .turn>:last-child{margin-left:auto}
 .turn .next{margin:0 0 0 auto;padding:0;border:0}
+.citations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.citation{flex-direction:column;gap:4px;padding:6px 0}
+.citation[aria-pressed=true]{box-shadow:inset 0 -3px currentColor}
+.cited{min-height:6.5em}
+.verdict-slip{display:block;width:100%;height:auto;max-height:118px;margin:4px auto}
 .play article button.touch-art{display:block;background:transparent;width:100%;padding:0;border:0}
 .tool{padding:10px}
 .role{width:100%;margin:15px 0;justify-content:start}

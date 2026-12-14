@@ -52,11 +52,13 @@ html.print-edition .rl-plate:hover .rl-action{background:#113d37}
 }
 
 /* Each strip of paper moves relative to the corner where it is held. */
-html.print-edition .rl-plate .rl-drops{opacity:0}
+html.print-edition .rl-plate :is(.rl-drops,.rl-join){opacity:0}
+html.print-edition .rl-plate[aria-pressed=true] .rl-join{opacity:1}
 html.print-edition .rl-plate .rl-nick{stroke-dashoffset:1}
 html.print-edition .rl-plate .rl-pasted{transform-origin:128px 165px}
 html.print-edition .rl-plate[aria-pressed=true] .rl-pasted{opacity:0;transform:scaleX(.01) skewY(-10deg)}
 html.print-edition .rl-plate[data-rl-i="1"] .rl-move-right{transform-origin:240px 46px}
+html.print-edition .rl-plate[aria-pressed=true][data-rl-i="1"] .rl-move-right{transform:translate(335px,-50px) rotate(-12deg)}
 html.print-edition .rl-plate[data-rl-i="0"] .rl-move-left{transform-origin:96px 115px}
 html.print-edition .rl-plate[data-rl-i="0"] .rl-move-right{transform-origin:114px 118px}
 html.print-edition .rl-plate[data-rl-i="3"] :is(.rl-move-left,.rl-move-right){transform-origin:100px 119px}
@@ -79,6 +81,7 @@ html.print-edition .rl-plate[aria-pressed=true] .rl-nick{stroke-dashoffset:0}
  html.print-edition .rl-plate[data-rl=compare][aria-pressed=true][data-rl-i="0"] .rl-caption>.rl-on{animation-delay:1.11s}
  html.print-edition .rl-plate .rl-move-left,html.print-edition .rl-plate .rl-move-right{transition:transform .52s cubic-bezier(.44,.02,.26,1)}
  html.print-edition .rl-plate .rl-pasted{transition:transform .37s ease,opacity .08s}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-join{transition:opacity .08s .61s}
  html.print-edition .rl-plate[aria-pressed=true] .rl-pasted{transition:transform .52s .59s cubic-bezier(.19,.04,.52,.98),opacity .12s 1s}
  html.print-edition .rl-plate[aria-pressed=false][data-rl-i="0"] :is(.rl-move-left,.rl-move-right){transition-delay:.25s}
  html.print-edition .rl-plate[aria-pressed=true][data-rl-i="0"] .rl-move-right{transition-delay:.12s}
