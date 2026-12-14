@@ -1,0 +1,135 @@
+@font-face{font-family:SpringBrush;src:url('/fonts/brush.woff2') format('woff2');font-display:swap}
+@font-face{font-family:WenKai;src:url('/fonts/wenkai.woff2') format('woff2');font-display:swap}
+@font-face{font-family:Alegreya;src:url('/fonts/alegreya.woff2') format('woff2');font-weight:500;font-display:swap;unicode-range:U+0020-007E}
+
+:root{
+ --serif:Alegreya,WenKai,"Kaiti SC","STKaiti","Songti SC",serif;
+ --brush:Alegreya,SpringBrush,WenKai,"Kaiti SC","STKaiti",serif;
+ font-synthesis:none;
+ line-break:strict;
+}
+body,input,select,button,h4,.reunion figcaption,.play .scene-cast small{font-family:var(--serif)}
+.brand,.title h1,.play article h2,h3,.role strong,.play .scene-cast strong{font-family:var(--brush);font-weight:400}
+.title h1{-webkit-text-stroke:0}
+.brand{font-size:25px}
+.title .sub,.title p,.scene-cast small,button,summary,.reunion figcaption{font-weight:400}
+.title .sub,.play article .label,.play article small,dialog small,.play article button.evidence small{color:#983014}
+.role strong,.play .scene-cast strong{font-size:34px}
+.role em,.role span{line-height:1.55}
+.play article p,.play article blockquote,dialog p,dialog blockquote{font:400 20px/1.76 var(--serif);text-wrap:pretty;margin:14px 0}
+.play article h2{font-size:44px;margin:12px 0 20px}
+.play article h4,dialog h4{font:400 22px/1.4 var(--brush)}
+h3{font-size:29px;line-height:1.4}
+.play article .label,small{font-size:16px}
+.play article button,.home .title button,dialog button{font-weight:400}
+.play article .evidence small{font-size:15px}
+.play article .question.current{color:var(--stamp);border-color:currentColor}
+.play article .question.current:hover{color:var(--pulp)}
+.play article .answer{margin:20px 0}
+.play article blockquote,dialog blockquote{border-color:var(--stamp);padding-block:0}
+.play article .leaf blockquote,.play article .leaf p.after{font-size:25px;line-height:1.65}
+.play article .leaf p{font-size:22px;line-height:1.8}
+.play article .leaf p.after{color:#953417}
+.play article:has(.leaf){padding-top:clamp(20px,8vh,100px);max-width:min(608px,53vw)}
+.leaf{display:flex;flex-direction:column;justify-content:center;min-height:245px;padding-block:8px 18px}
+.leaf p+p.after{margin-top:0}
+.leaf[data-leaf=boat] .last-tide{max-height:235px}
+.turn{gap:12px;border-top:1px solid var(--ink);padding-top:16px;margin:0}
+.play article .turn small{font-size:19px;font-variant-numeric:tabular-nums}
+.play article button.read-role{margin-top:12px;margin-left:auto}
+.play .view,.play.ebb .view{background-size:cover;background-position:60% center}
+.play article button.touch-art,.play article button.touch-art:hover:not(:disabled),.play article button.touch-art:not(.primary):not(.tool):not(.evidence){
+ background:none;color:inherit;border:0;width:100%;display:block;padding:0;
+}
+.spring-ledger,.print-pear{width:100%;display:block;height:auto;max-height:190px;margin-inline:auto}
+.spring-ledger text,.rl-art text{font-family:var(--brush);font-weight:400}
+.rl-plate[data-rl=inspect][aria-pressed=false]+p{visibility:hidden}
+.rl-plate[data-rl=inspect][aria-pressed=true]+p{transition:visibility 0s .36s}
+.rl-plate[aria-pressed=false]~.discovery{transition:none}
+.play article button.touch-art:focus-visible,button:focus-visible,summary:focus-visible{outline:2px dashed var(--stamp);outline-offset:4px}
+details{border-bottom:1px dashed #113d376b;padding-block:10px}
+summary{font-size:18px;line-height:1.55;color:var(--stamp);padding:4px 0}
+dialog[data-tab="script"] details[open] summary,dialog[data-tab="finding"] details[open] summary{color:var(--stamp)}
+dialog[data-tab="script"] .top,dialog[data-tab="finding"] .top{border-bottom:2px solid}
+dialog .testimony{font-size:17px}
+.testimony small{margin-bottom:5px}
+.testimony blockquote{padding-left:12px}
+dialog .question{line-height:1.55}
+.evidence .rl-icon,.evidence .portrait,.touch-art>svg{transition:transform .27s ease-out}
+.evidence.picked .rl-icon{transform:translateY(-5px) rotate(-6deg)}
+@media (hover:hover){
+ .touch-art:hover>svg{transform:translateY(-3px) rotate(-1deg)}
+ .evidence:hover:not(.picked) :is(.rl-icon,.portrait){transform:rotate(4deg)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .leaf p,.leaf blockquote,.answer blockquote,.testimony blockquote,dialog details[open] p{animation:ink-text .34s ease-out backwards}
+ .leaf p.after,.leaf blockquote+p{animation-delay:.22s}
+ .leaf:is([data-leaf=open],[data-leaf=bite]) p{animation-delay:.46s}
+ .leaf:is([data-leaf=open],[data-leaf=bite]) p.after{animation-delay:.85s}
+ .leaf[data-leaf=bite] p.after{animation-delay:1.36s}
+ .play article:has([data-pb=open]) blockquote{animation:ink-text .36s .85s backwards}
+ .scene-cast>.portrait{animation:ink-actor .45s ease-out backwards}
+ .play article .evidence.picked{animation:ink-lift .3s ease-out}
+ .rl-plate[data-rl-i="0"]~.discovery,.rl-plate[data-rl-i="3"]~.discovery{transition-delay:1.1s}
+ .rl-plate[data-rl-i="2"]~.discovery{transition-delay:1.4s}
+}
+@keyframes ink-text{from{opacity:.08;transform:translateY(5px)}}
+@keyframes ink-actor{from{opacity:.3;transform:translateY(9px) rotate(1.2deg)}}
+@keyframes ink-lift{from{background-color:transparent}}
+@media(min-width:901px) and (min-height:765px){
+ .play[data-scene="0"] .leaf{min-height:320px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::after,*::before{animation:none!important;transition:none!important}
+}
+@media(max-width:1040px){.play article h2{font-size:38px}.title p{font-size:19px}}
+@media(max-width:900px){
+ .play article:has(.leaf){padding-top:12px;max-width:640px}
+ .leaf{min-height:205px}
+ .role strong,.play .scene-cast strong{font-size:29px}
+}
+@media(max-width:650px){
+ .play .view,.play.ebb .view{background-position:64% center;opacity:.085}
+ .home .brand{font-size:19px}
+ .title p{font-size:18px}
+ .title h1{font-size:65px}
+ .play article h2{font-size:32px;margin:7px 0 14px}
+ h3{font-size:23px}
+ .play article .label,.play article small,small{font-size:14px}
+ .play article button.evidence small{font-size:13px}
+ .play article p,.play article blockquote,dialog p,dialog blockquote{font-size:18px;line-height:1.72;margin-block:11px}
+ .play article .leaf p{font-size:19px}
+ .play article .leaf blockquote,.play article .leaf p.after{font-size:21px}
+ .turn{gap:6px;padding-top:12px}
+ .turn small{white-space:nowrap}
+ .leaf{min-height:202px;padding-block:0 10px}
+ .play .scene-cast .portrait{width:94px}
+ .role strong{font-size:24px}
+ .play .scene-cast strong{font-size:28px}
+ .play article button.read-role{margin-top:6px}
+ .play article .evidence{padding-inline:3px}
+ .play article .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .play article button.evidence .portrait,.play article .evidence .rl-icon{width:44px}
+}
+@media(max-width:390px){
+ .title h1{font-size:58px}
+ .title p{font-size:17px}
+ .play article button.evidence .portrait,.play article .evidence .rl-icon{width:37px}
+}
+@media(max-width:345px){
+ .play .scene-cast .portrait{width:64px}
+ .play article h2{font-size:28px}
+ .play article .leaf p{font-size:17px}
+ .play article .leaf p.after{font-size:19px}
+ .title h1{font-size:51px}
+ .title p{font-size:15px}
+ .home .title button{padding:9px 5px}
+ .play article button.evidence .portrait,.play article .evidence .rl-icon{width:33px}
+ .play article .turn small{font-size:16px}
+}
+@media(max-height:740px){
+ .play article:has(.leaf){padding-top:8px}
+ .play .scene-cast .portrait{max-height:46vh}
+ .leaf{min-height:150px}
+}
+@media(max-height:700px) and (orientation:landscape){.title h1{font-size:45px}.title p{font-size:16px}}

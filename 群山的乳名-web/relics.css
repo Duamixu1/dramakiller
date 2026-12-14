@@ -1,0 +1,118 @@
+.rl-icon {display:inline-block;flex:none;width:60px;height:52px;max-width:100%;pointer-events:none}
+.rl-icon svg.rl-art,.rl-plate svg.rl-art {display:block;width:100%;height:100%;max-width:none;pointer-events:none;filter:drop-shadow(0 2px 1px #3d382023)}
+.rl-plate[data-rl],button.rl-plate[data-rl]:hover {
+ position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:center;
+ width:100%;min-width:0;box-sizing:border-box;overflow:hidden;
+ min-height:186px;margin:14px 0;padding:8px 10px;gap:4px;
+ color:#174b46;background:radial-gradient(ellipse,#fff8de,#efe7cd 100%);
+ border:1px solid #9b845744;border-radius:5px;cursor:pointer;touch-action:manipulation;
+}
+.rl-plate[data-rl]:focus-visible{outline:2px solid #317e71;outline-offset:2px}
+.rl-plate .rl-images{display:block;position:relative;width:100%;height:172px;perspective:700px}
+.rl-plate svg.rl-art{position:absolute;inset:0;backface-visibility:hidden;transition:transform .54s ease}
+.rl-plate[data-rl=inspect] svg.rl-art:last-child{transform:rotateY(-180deg)}
+.rl-plate[data-rl=inspect][aria-pressed=true] svg.rl-art:first-child{transform:rotateY(180deg)}
+.rl-plate[data-rl=inspect][aria-pressed=true] svg.rl-art:last-child{transform:rotateY(0)}
+.rl-plate .rl-caption{display:flex;justify-content:space-between;align-items:center;gap:5px;font:600 13px/1.5 "Songti SC",serif;text-align:left}
+.rl-caption .rl-action{flex:none;padding:3px 6px;color:#974321;border-bottom:1px solid currentColor}
+.rl-action svg{width:14px;height:14px;vertical-align:-2px;margin-right:5px}
+.rl-plate[aria-pressed=false] .rl-on,.rl-plate[aria-pressed=true] .rl-off{display:none}
+.rl-move-left,.rl-move-right,.rl-water{transition:transform .9s cubic-bezier(.2,.8,.25,1)}
+.rl-plate[aria-pressed=false][data-rl-i="0"] .rl-move-left{transform:translateY(-9px)}
+.rl-plate[aria-pressed=false][data-rl-i="0"] .rl-move-right{transform:translateY(11px)}
+.rl-plate[aria-pressed=true][data-rl-i="1"] .rl-move-right{transform:translate(210px,-50px) rotate(-12deg)}
+.rl-plate[aria-pressed=true] .rl-water{transform:translateY(64px)}
+.rl-plate[aria-pressed=false][data-rl-i="3"] .rl-move-left{transform:translateX(-36px)}
+.rl-plate[aria-pressed=false][data-rl-i="3"] .rl-move-right{transform:translateX(36px)}
+@media(max-width:490px){
+ .rl-plate .rl-images{height:145px}
+ .rl-plate .rl-caption{font-size:12px}
+ .rl-icon{width:44px;height:40px}
+}
+@media(prefers-reduced-motion:reduce){
+ .rl-plate svg.rl-art,.rl-move-left,.rl-move-right,.rl-water{transition:none}
+}
+html.print-edition .rl-icon svg.rl-print,
+html.print-edition .rl-plate svg.rl-print{filter:url(#chisel)}
+html.print-edition button.rl-plate[data-rl],
+html.print-edition button.rl-plate[data-rl]:hover:not(:disabled){
+ background:transparent;border:0;border-top:2px solid #113d37;border-bottom:1px dashed #113d37;
+ border-radius:0;color:#113d37;padding:6px 0 10px;gap:3px;
+}
+html.print-edition .rl-plate .rl-caption{
+ font:700 15px/1.5 var(--serif,serif);
+}
+html.print-edition .rl-plate .rl-action{
+ background:#b53811;color:#fff4d6;padding:4px 10px;border:0;
+ clip-path:polygon(0 4%,97% 0,100% 94%,3% 100%);
+}
+html.print-edition .rl-plate:hover .rl-action{background:#113d37}
+@media(max-width:490px){
+ html.print-edition .rl-plate .rl-caption{font-size:13px}
+}
+
+/* Each strip of paper moves relative to the corner where it is held. */
+html.print-edition .rl-plate .rl-drops{opacity:0}
+html.print-edition .rl-plate .rl-nick{stroke-dashoffset:1}
+html.print-edition .rl-plate .rl-pasted{transform-origin:128px 165px}
+html.print-edition .rl-plate[aria-pressed=true] .rl-pasted{opacity:0;transform:scaleX(.01) skewY(-10deg)}
+html.print-edition .rl-plate[data-rl-i="1"] .rl-move-right{transform-origin:240px 46px}
+html.print-edition .rl-plate[data-rl-i="0"] .rl-move-left{transform-origin:96px 115px}
+html.print-edition .rl-plate[data-rl-i="0"] .rl-move-right{transform-origin:114px 118px}
+html.print-edition .rl-plate[data-rl-i="3"] :is(.rl-move-left,.rl-move-right){transform-origin:100px 119px}
+html.print-edition .rl-plate[aria-pressed=false][data-rl-i="0"] .rl-move-left{transform:translate(-15px,-9px) rotate(-5deg)}
+html.print-edition .rl-plate[aria-pressed=false][data-rl-i="0"] .rl-move-right{transform:translate(13px,8px) rotate(3deg)}
+html.print-edition .rl-plate[aria-pressed=false][data-rl-i="3"] .rl-move-left{transform:translate(-30px,6px) rotate(8deg)}
+html.print-edition .rl-plate[aria-pressed=false][data-rl-i="3"] .rl-move-right{transform:translate(30px,2px) rotate(-6deg)}
+html.print-edition .rl-plate[aria-pressed=true] .rl-nick{stroke-dashoffset:0}
+@media(prefers-reduced-motion:no-preference){
+ html.print-edition .rl-plate[data-rl=inspect] svg.rl-art{
+  transition:transform .72s cubic-bezier(.32,.03,.16,1);
+  transform-origin:53% 46%;
+ }
+ html.print-edition .rl-plate[data-rl=inspect][aria-pressed=true] svg.rl-art:first-child{transform:rotate(-4deg) rotateY(180deg)}
+ html.print-edition .rl-plate[data-rl=inspect] svg.rl-art:last-child{transform:rotate(4deg) rotateY(-180deg)}
+ html.print-edition .rl-plate[data-rl=inspect][aria-pressed=true] svg.rl-art:last-child{transform:rotate(0) rotateY(0)}
+ html.print-edition .rl-plate[data-rl=inspect][aria-pressed=true] .rl-images{animation:rl-lift .78s ease}
+ html.print-edition .rl-plate[data-rl=inspect][aria-pressed=true] .rl-on{animation:rl-label .3s .23s backwards}
+ html.print-edition .rl-plate[data-rl=compare][aria-pressed=true] .rl-caption>.rl-on{animation:rl-label .28s .72s backwards}
+ html.print-edition .rl-plate[data-rl=compare][aria-pressed=true][data-rl-i="0"] .rl-caption>.rl-on{animation-delay:1.11s}
+ html.print-edition .rl-plate .rl-move-left,html.print-edition .rl-plate .rl-move-right{transition:transform .52s cubic-bezier(.44,.02,.26,1)}
+ html.print-edition .rl-plate .rl-pasted{transition:transform .37s ease,opacity .08s}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-pasted{transition:transform .52s .59s cubic-bezier(.19,.04,.52,.98),opacity .12s 1s}
+ html.print-edition .rl-plate[aria-pressed=false][data-rl-i="0"] :is(.rl-move-left,.rl-move-right){transition-delay:.25s}
+ html.print-edition .rl-plate[aria-pressed=true][data-rl-i="0"] .rl-move-right{transition-delay:.12s}
+ html.print-edition .rl-plate[aria-pressed=true][data-rl-i="1"] .rl-move-right{transition-duration:.79s;transition-delay:.23s}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-pull{transform-origin:239px 46px;animation:rl-tighten .48s forwards}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-pendant{transform-origin:110px 28px;animation:rl-tug .79s ease-in-out}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-water{animation:rl-wash 1.72s cubic-bezier(.3,.16,.28,1);transition:none}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-swash{animation:rl-spray 1.8s ease-in-out}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-wet-knot{transform-origin:98px 90px;animation:rl-drift 1.65s ease}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-drops{opacity:1}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-drop path{animation:rl-drip .43s .82s ease-in both}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-drop:nth-child(2) path{animation-delay:1.2s}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-drop:nth-child(3) path{animation-delay:1.46s}
+ html.print-edition .rl-plate[data-rl-i="3"] .rl-move-left{transition-duration:.72s}
+ html.print-edition .rl-plate[data-rl-i="3"] .rl-move-right{transition-duration:.62s;transition-delay:.2s}
+ html.print-edition .rl-plate[aria-pressed=true][data-rl-i="3"] .rl-nick{transition:stroke-dashoffset .34s .77s}
+}
+@keyframes rl-lift{
+ 0%,100%{transform:none}
+ 33%{transform:translateY(-5px) scale(1.065)}
+ 74%{transform:translateY(2px) scale(.98)}
+}
+@keyframes rl-label{from{opacity:0}to{opacity:1}}
+@keyframes rl-tighten{to{transform:scaleY(.24) rotate(-9deg)}}
+@keyframes rl-tug{35%{transform:rotate(7deg)}65%{transform:rotate(21deg)}}
+@keyframes rl-wash{
+ 0%{transform:none}12%{transform:translateY(-4px)}
+ 51%{transform:translateY(43px)}62%{transform:translateY(38px)}
+ 91%{transform:translateY(67px)}100%{transform:translateY(64px)}
+}
+@keyframes rl-spray{24%{transform:translate(-20px,2px)}57%{transform:translate(19px,0)}84%{transform:translate(-7px,3px)}}
+@keyframes rl-drift{18%{transform:rotate(3deg)}42%{transform:translateY(4px) rotate(-3deg)}74%{transform:rotate(1deg)}}
+@keyframes rl-drip{
+ from{opacity:0;transform:translateY(-4px) scaleY(.8)}
+ 41%{opacity:1;transform:translateY(1px) scaleY(.95)}
+ to{transform:translateY(28px) scaleY(1.1);opacity:0}
+}

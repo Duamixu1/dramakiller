@@ -47,7 +47,7 @@ const app=createServer((req,res)=>{
  res.setHeader('Content-Type','text/html')
  res.end('<button>start</button><script src="/voice.js"></script>')
 })
-const room={stage:1,seats:[null,null,null,'test']}
+const room={stage:4,waking:[],seats:[null,null,null,'test']}
 installVoice(app,new Map([['local',room]]),{url:'ws://127.0.0.1:'+fake.address().port,apiKey:'local-test'})
 app.listen(0,'127.0.0.1')
 await once(app,'listening')
@@ -73,7 +73,7 @@ try{
  await p.click('button')
  await p.waitForFunction(()=>messages.some(m=>m[1]),null,{timeout:5000})
  assert.equal(connections,0)
- room.stage=4
+ room.waking=[3,3]
  await p.click('button')
  await until(()=>events.some(e=>e.action==='playback.stopped'))
  const acks=events.filter(e=>e.action.startsWith('playback'))

@@ -4,7 +4,8 @@ import {promisify} from 'node:util'
 import {mkdtemp,readFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-const lines=['小满，你还记得怎么分梨吗？你来切，我先挑。',...questions.map(x=>x[1]),...personalQuestions.map(x=>x[1])]
+const lines=['小满，你还记得怎么分梨吗？你来切，我先挑。',...questions.map(x=>x[1]),...personalQuestions.map(x=>x[1]),
+ '梨山婆婆，今年，还肯不肯，再留我们住一年？','好。啊，嚏！']
 export const samples=new Map()
 export async function prepareSamples(){
  if(process.platform!=='darwin')return

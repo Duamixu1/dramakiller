@@ -1,4 +1,6 @@
 *{box-sizing:border-box}
+svg.bell-scene,svg.last-tide{width:100%;height:auto;display:block;max-width:660px}
+svg.bell-scene{max-height:225px}
 :root{font:16px/1.65 "PingFang SC","Microsoft YaHei",sans-serif;color:#fff9eb;background:#113537}
 body{margin:0;min-height:100svh}
 .view,.view:after{position:fixed;inset:0;z-index:-1}
@@ -38,6 +40,10 @@ p{line-height:1.95}
 .label,small{font-size:14px;color:#93613c;display:block}
 blockquote{margin:18px 0;padding:5px 0 5px 18px;border-left:2px solid #c28055;font-weight:600;font-size:18px}
 .next{display:flex;justify-content:flex-end;margin-top:22px;border-top:1px solid #304d4236;padding-top:18px}
+.turn{display:flex;align-items:center;gap:10px;margin:12px 0}
+.turn>:last-child{margin-left:auto}
+.turn .next{margin:0 0 0 auto;padding:0;border:0}
+.play article button.touch-art{display:block;background:transparent;width:100%;padding:0;border:0}
 .tool{padding:10px}
 .role{width:100%;margin:15px 0;justify-content:start}
 .role span{margin-right:auto;font-weight:400}

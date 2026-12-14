@@ -42,7 +42,7 @@ export function installVoice(server,rooms,{url=endpoint,apiKey=key}={}){
          if(phase==='start'){
            room=rooms.get(msg.code)
            const seat=room?.seats.indexOf(msg.token)
-           if(!msg.token||room?.stage!==4||!(seat>=0))return close('unauthorized')
+           if(!msg.token||room?.stage!==4||room.waking?.length!==2||!(seat>=0))return close('unauthorized')
            if(busy)return close('busy')
            busy=true
            phase='attach'
