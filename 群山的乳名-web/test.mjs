@@ -1,14 +1,16 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-const b=await chromium.launch({channel:'chrome'})
+// Match dock-test: a macOS Crashpad helper can keep the pipe open after Chrome exits.
+const b=await chromium.launch({channel:'chrome',args:['--disable-crashpad-for-testing']})
 const errors=[]
 const pacts=!!process.env.PACTS
+const decline=!!process.env.STILL
 async function open(mobile){
  const p=await b.newPage({viewport:mobile?{width:375,height:812}:{width:1366,height:830}})
  if(process.env.STILL)await p.emulateMedia({reducedMotion:'reduce'})
  p.setDefaultTimeout(8000)
  p.on('pageerror',e=>errors.push(e.message))
- await p.goto('http://localhost:'+(process.env.PORT||4335))
+ await p.goto('http://localhost:'+(process.env.PORT||4337))
  await p.locator('[data-act="solo"]').waitFor()
  await p.evaluate(()=>document.fonts.ready)
  assert(await p.evaluate(()=>document.fonts.check('46px SpringBrush','群山的乳名')&&document.fonts.check('19px WenKai','小满')&&document.fonts.check('16px Alegreya','0123 MOSS')))
@@ -21,8 +23,86 @@ const snap=async(p,n)=>{
    assert.equal(await p.evaluate(()=>document.getAnimations().length),0,n+' should be still')
    n='still-'+n
  }
- await p.screenshot({path:'/tmp/lishan-'+n+'.jpg',quality:90})
+ await p.screenshot({path:(process.env.SNAP_PREFIX||'/tmp/lishan-')+n+'.jpg',quality:90})
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+}
+async function seatChange(){
+ const p=await open(false),old=await open(false),replacement=await open(true)
+ try{
+   await click(p,'create')
+   await click(p,'seat:0')
+   const room=await p.locator('article b').innerText()
+   const join=async q=>{
+     await click(q,'enter')
+     await q.fill('#entry input',room)
+     await q.locator('#entry button').click()
+     await click(q,'seat:1')
+     await q.locator('article b').waitFor()
+   }
+   await join(old)
+   await p.waitForFunction(()=>state.seats[1])
+   await click(p,'chat')
+   await p.selectOption('select','1')
+   await p.fill('#send input','上一位的信')
+   await p.locator('#send button').click()
+   await old.waitForFunction(()=>state.chat.length===1)
+   const visit=await p.evaluate(()=>state.visits[1])
+   await p.fill('#send input','未发送的信')
+   await click(old,'leave')
+   await old.locator('h1').waitFor()
+   await join(replacement)
+   assert.deepEqual(await replacement.evaluate(()=>state.chat),[])
+   await p.waitForFunction(v=>state.visits[1]!==v,visit)
+   assert.equal(await p.locator('#send select').inputValue(),'')
+   assert.equal(await p.locator('#send input').inputValue(),'未发送的信')
+   const result=await p.evaluate(visit=>request({...stored,op:'say',id:1,visit,text:'旧草稿'}).catch(e=>e.message),visit)
+   assert.match(result,/换人/)
+   await p.selectOption('select','1')
+   await p.fill('#send input','新信')
+   await p.locator('#send button').click()
+   await replacement.waitForFunction(()=>state.chat.length)
+   assert.deepEqual(await replacement.evaluate(()=>state.chat.map(m=>m.text)),['新信'])
+   for(const kind of ['request','response']){
+     const draft=kind==='request'?'信还没发出':'丢了回执'
+     let blocked=false
+     const fail=async route=>{
+       if(blocked||route.request().postDataJSON().op!=='say')return route.continue()
+       blocked=true
+       if(kind==='response')await route.fetch()
+       await route.abort('failed')
+     }
+     await p.route('**/room',fail)
+     await p.fill('#send input',draft)
+     await p.locator('#send button').click()
+     await wait(p,'未确认送达')
+     await p.waitForFunction(()=>!pending)
+     assert(blocked)
+     assert.equal(await p.locator('#send input').inputValue(),draft)
+     assert.equal(await p.locator('select').inputValue(),'1')
+     await p.unroute('**/room',fail)
+     await p.locator('#send button').click()
+     await p.waitForFunction(()=>!document.querySelector('#send input').value)
+     await replacement.waitForFunction(t=>state.chat.some(m=>m.text===t),draft)
+     assert.equal(await p.evaluate(t=>state.chat.filter(m=>m.text===t).length,draft),1)
+   }
+   await replacement.locator('.pass summary').click()
+   const [roomCode,key]=(await replacement.locator('.pass code').innerText()).split(' / ')
+   assert.equal(roomCode,room)
+   const before=await replacement.evaluate(()=>state.token)
+   await click(old,'enter')
+   await click(old,'recover')
+   await old.fill('#recover [aria-label="房间号"]',room)
+   await old.fill('#recover [aria-label="回席码"]',key)
+   await old.locator('#recover button').click()
+   await old.waitForFunction(()=>state?.me===1)
+   assert.notEqual(await old.evaluate(()=>state.token),before)
+   assert.notEqual(await old.evaluate(()=>state.returnKey),key.replaceAll('-',''))
+   assert.deepEqual(await old.evaluate(()=>state.chat.map(m=>m.text)),['新信','信还没发出','丢了回执'])
+   await replacement.locator('h1').waitFor()
+   console.log('seat replacement, two failed sends and code recovery ok')
+ }finally{
+   for(const q of [p,old,replacement])await q.close()
+ }
 }
 async function play(multi){
  const p=await open(!multi), pages=[p]
@@ -99,23 +179,28 @@ async function play(multi){
      assert.match(early,/本幕/)
      await click(p,'start')
      if(await p.evaluate(()=>sound.rites))await p.waitForFunction(()=>riteAudio?.currentTime>0)
-     await click(multi?pages[2]:p,'interrupt')
+     const by=multi?(pacts?1:process.env.STILL?3:2):0
+     await pages[by].locator('[data-act=interrupt]:enabled').waitFor()
+     if(by===1)await wait(pages[by],'我先住口')
+     await click(pages[by],'interrupt')
+     if(by===1)await wait(pages[by],'没说完的半句话')
      if(await p.evaluate(()=>sound.rites))await p.waitForFunction(()=>riteAudio?.paused)
      await p.waitForFunction(()=>state.ritual?.by!==null&&state.ritual?.done)
      if(await p.evaluate(()=>sound.rites))await p.waitForFunction(()=>riteAudio?.src.endsWith('/sample/10')&&riteAudio.currentTime>0)
      for(const q of pages)await wait(q,'奶奶转过身')
-     assert.equal(await p.evaluate(()=>state.ritual.by),multi?2:0)
+     assert.equal(await p.evaluate(()=>state.ritual.by),by)
    }
    else await snap(p,multi?'desk':'phone')
    assert(await p.evaluate(()=>state.pairs.filter(Boolean).length===2*(state.stage-1)))
    for(let i=0;i<4;i++){
     const q=multi?pages[i]:p
     const id=round*4+i
-    if(pacts&&!round&&multi&&i<2){
-      const other=pages[2]
+    if(pacts&&!round&&multi&&i<3){
+      const recipient=i===2?3:2
+      const other=pages[recipient]
       await click(q,'clue:'+id)
       await click(q,'propose:'+id)
-      await click(q,'peer:2')
+      await click(q,'peer:'+recipient)
       await click(q,'term:1')
       await click(q,'offer')
       await other.waitForFunction(i=>state.pacts.some(row=>row.id===i),id)
@@ -135,8 +220,19 @@ async function play(multi){
         await side.locator('dialog blockquote').waitFor()
         await click(side,'close')
       }
-      await pages[3].waitForFunction(id=>state.shown.includes(id),id)
-      assert.equal(await pages[3].evaluate(()=>state.pacts.length),0)
+      const observer=pages[i===2?0:3]
+      await observer.waitForFunction(id=>state.shown.includes(id),id)
+      assert.equal(await observer.evaluate(id=>state.pacts.some(row=>row.id===id),id),false)
+      if(i===2){
+        await click(pages[2],'testify:1')
+        await p.waitForFunction(()=>state.hearings.length===1)
+        assert(!await p.evaluate(()=>state.hearings[0].finding))
+        assert.doesNotMatch(await p.locator('.hearing').innerText(),/黄穗|禁园/)
+        await click(pages[3],'testify:2')
+        await wait(p,'蓼蓼从禁园墙头看见')
+        await p.locator('.hearing').scrollIntoViewIfNeeded()
+        await snap(p,'hearing')
+      }
       continue
     }
     if(multi&&i===3){
@@ -144,7 +240,22 @@ async function play(multi){
         await click(witness,'clue:'+id)
         await click(witness,'press:'+id)
         await witness.locator('dialog').waitFor({state:'hidden'})
-        if(witness===p)assert(await witness.evaluate(i=>!state.shown.includes(i)&&state.clues[i].length===0,id))
+        if(witness===p){
+          assert(await witness.evaluate(i=>!state.shown.includes(i)&&state.clues[i].length===0,id))
+          if(!round){
+            await click(pages[3],'respond:0')
+            assert(await pages[3].locator('#send select').isDisabled())
+            await pages[3].fill('#send input','<b>印是真的</b>')
+            await pages[3].locator('#send button').click()
+            await p.waitForFunction(()=>state.record[0].reply)
+            await click(pages[3],'close')
+            await p.locator('nav [data-act=archive]').click()
+            await p.locator('dialog details summary').first().click()
+            assert.equal(await p.locator('dialog details p').first().innerText(),'<b>印是真的</b>')
+            assert.equal(await p.locator('dialog details p b').count(),0)
+            await click(p,'close')
+          }
+        }
       }
     }else{
       await click(q,'clue:'+id)
@@ -183,6 +294,8 @@ async function play(multi){
     await p.locator('[data-rl="compare"]').waitFor()
     assert(await p.evaluate(i=>!state.pairs[i]&&!state.matched.includes(i)&&state.laid.some(x=>x.id===i),item))
     if(item===0){
+      assert.equal(await p.locator('.rl-holder text').textContent(),'')
+      assert(!await p.evaluate(()=>state.pairs[0]))
       await click(p,'close')
       assert(await p.locator('[data-act=next]').isDisabled())
       await click(p,'verify:0')
@@ -204,6 +317,11 @@ async function play(multi){
     }
     await p.locator('dialog .discovery').waitFor()
     assert.equal(await p.locator('[data-rl=compare]').getAttribute('aria-pressed'),'true')
+    if(item===0){
+      assert.equal(await p.locator('.rl-holder text').textContent(),'领票 砾生')
+      await p.waitForTimeout(process.env.STILL?0:2100)
+      await snap(p,multi?'ticket':'ticket-phone')
+    }
     if(pair[0]===5)await snap(p,multi?'leaves':'leaves-phone')
     if(round&&pair[0]===4){
       await p.locator('dialog .reveal').evaluate(img=>img.decode())
@@ -231,6 +349,10 @@ async function play(multi){
    await click(q,'id:3')
    assert(await q.locator('[data-act=caseForward]').isDisabled())
    await click(q,'paper:'+cite)
+   if(q===p){
+     await q.locator('.proof-note summary').click()
+     await click(q,pacts&&multi?'pageLink:2':'pageLink:1')
+   }
    await click(q,'caseForward')
    if(q===p)await q.reload()
    await click(q,'second:1')
@@ -255,8 +377,10 @@ async function play(multi){
  await wait(p,'沉在梨园下的铃')
  assert.equal(await p.locator('[data-act="ask:2"]').count(),0)
  await snap(p,multi?'pool':'pool-phone')
+ assert.equal(await p.locator('.bell-scene text').count(),0)
  await (multi?pages[1]:p).locator('.bell-scene').click()
  await p.locator('[data-act="wake:1"]').waitFor()
+ assert.equal(await p.locator('.bell-scene text').textContent(),'小半')
  await p.waitForTimeout(1150)
  await snap(p,multi?'bell':'bell-phone')
  await p.reload()
@@ -269,26 +393,49 @@ async function play(multi){
  await snap(p,multi?'wake':'wake-phone')
  await click(p,'debrief')
  await wait(p,'砾生把小满')
+ assert.deepEqual(await p.evaluate(()=>state.reasons[0].map(n=>n.supported)),[true,false])
+ if(pacts&&multi)assert.equal(await p.evaluate(()=>state.reasons[0][0].link),'黄穗')
+ await wait(p,'依据不足')
  await click(p,'close')
  for(const q of pages)await click(q,'ask:2')
  if(await p.locator('[data-act="voice"]').count()){
    await click(p,'voice')
+   assert(!/密钥|未配置|本地试音/.test(await p.locator('dialog').innerText()))
    if(await p.locator('[data-act="listen:5"]').count()){
      await click(p,'listen:5')
      await p.waitForFunction(()=>sample?.currentTime>0)
+     await click(p,'listen:4')
+     await p.waitForFunction(()=>state.asked.includes(3)&&sample?.src.endsWith('/sample/4')&&sample.currentTime>0)
+     await click(p,'listen:4')
+     assert.equal(await p.evaluate(()=>state.asked.filter(x=>x===3).length),1)
+     assert.match(await p.locator('#spoken').innerText(),/今天/)
      await snap(p,multi?'voice-desktop':'voice-mobile')
    }
    await click(p,'close')
  }
  if(multi)await p.waitForFunction(()=>state.otherQuestions.length===3)
- await click(p,'ask:3')
+ if(!await p.evaluate(()=>state.asked.includes(3)))await click(p,'ask:3')
+ if(multi&&!pacts){
+   for(const [i,q] of pages.entries()){
+     await click(q,'vote')
+     await click(q,'id:'+i%2)
+     await click(q,'pledge:0')
+     await click(q,'next')
+   }
+   for(const [i,q] of pages.entries()){
+     await wait(q,'首轮各两票')
+     assert.deepEqual(await q.evaluate(()=>[state.stage,state.round,state.previous,state.final]),[4,1,[i%2,true],null])
+     assert(await q.locator('[data-act=next]').isDisabled())
+     await click(q,'return')
+   }
+ }
  for(const q of pages){
    await q.locator('[data-act=vote]').waitFor()
    await click(q,'ask:2')
    assert.equal(await q.locator('.answer blockquote').count(),1)
    await click(q,'vote')
    await click(q,multi?'id:1':'id:0')
-   await click(q,'pledge:0')
+   await click(q,decline&&pages.indexOf(q)>=2?'pledge:1':'pledge:0')
    await click(q,'next')
    if(pacts&&q===(multi?pages[2]:p)){
      await wait(q,'这一票会松开红绳')
@@ -301,6 +448,10 @@ async function play(multi){
  }
  for(const q of pages)await wait(q,'今年的梨')
  await p.locator('.last-tide').waitFor()
+ if(multi){
+   assert.equal((await p.locator('.last-tide').getAttribute('aria-label')).includes('课桌椅'),!decline)
+   assert.equal((await p.locator('article').innerText()).includes('桌椅留在石滩'),decline)
+ }
  await snap(p,multi?'final':'final-phone')
  assert((await p.locator('article').innerText()).includes(multi?'浮岛':'老街被'))
  await click(p,'debrief')
@@ -312,11 +463,21 @@ async function play(multi){
    await wait(p,'红绳松了')
    if(multi){
      const summary=await pages[3].evaluate(()=>state.pacts)
-     assert.deepEqual(summary.map(item=>item.status),['broken','kept'])
-     assert(summary.every(item=>!item.confidence&&!item.response))
+     assert.deepEqual(summary.map(item=>item.status),['broken','kept','kept'])
+     assert(summary.slice(0,2).every(item=>!item.confidence&&!item.response))
+     assert(summary[2].confidence&&summary[2].response)
    }
  }
- for(let i=0;i<(multi?6:3);i++)await click(p,'forward')
+ const story=[]
+ for(let i=0;i<(multi?(decline?4:6):3);i++){
+   await click(p,'forward')
+   story.push(await p.locator('article').innerText())
+ }
+ if(multi){
+   assert.match(story.join(''),/小半亲手拆开最后一封/)
+   assert.equal(story.join('').includes('小半点头'),!decline)
+   assert.equal(story.join('').includes('腾出一条船'),!decline)
+ }
  await p.locator('.print-pear').click()
  await wait(p,'明年想吃')
  await p.waitForTimeout(1900)
@@ -325,4 +486,12 @@ async function play(multi){
  await p.locator('h1').waitFor()
  console.log(multi?'four done':'solo done')
 }
-try{await play(false);await play(true);assert.deepEqual(errors,[])}finally{await b.close()}
+try{
+ await seatChange()
+ if(!process.env.SEATS_ONLY){await play(false);await play(true)}
+ assert.deepEqual(errors,[])
+}finally{await b.close()}
+// On macOS a Chrome helper may inherit the stderr pipe after the browser
+// exits. Only end the standalone runner here, after every assertion and close.
+console.log('browser closed · no page errors')
+process.exit(process.exitCode??0)

@@ -19,7 +19,9 @@
 .rl-plate[aria-pressed=false] .rl-on,.rl-plate[aria-pressed=true] .rl-off{display:none}
 .rl-move-left,.rl-move-right,.rl-water{transition:transform .9s cubic-bezier(.2,.8,.25,1)}
 .rl-plate[aria-pressed=false][data-rl-i="0"] .rl-move-left{transform:translateY(-9px)}
-.rl-plate[aria-pressed=false][data-rl-i="0"] .rl-move-right{transform:translateY(11px)}
+.rl-plate[aria-pressed=false] :is(.rl-holder,.rl-catches,.rl-join){opacity:0}
+.rl-plate[aria-pressed=false] .rl-single{stroke-dashoffset:1}
+.rl-plate[aria-pressed=true] .rl-pasted{opacity:0}
 .rl-plate[aria-pressed=true][data-rl-i="1"] .rl-move-right{transform:translate(210px,-50px) rotate(-12deg)}
 .rl-plate[aria-pressed=true] .rl-water{transform:translateY(64px)}
 .rl-plate[aria-pressed=false][data-rl-i="3"] .rl-move-left{transform:translateX(-36px)}
@@ -34,6 +36,7 @@
 }
 html.print-edition .rl-icon svg.rl-print,
 html.print-edition .rl-plate svg.rl-print{filter:url(#chisel)}
+html.print-edition .rl-plate svg.rl-fine{filter:url(#rl-fine)}
 html.print-edition button.rl-plate[data-rl],
 html.print-edition button.rl-plate[data-rl]:hover:not(:disabled){
  background:transparent;border:0;border-top:2px solid #113d37;border-bottom:1px dashed #113d37;
@@ -55,15 +58,15 @@ html.print-edition .rl-plate:hover .rl-action{background:#113d37}
 html.print-edition .rl-plate :is(.rl-drops,.rl-join){opacity:0}
 html.print-edition .rl-plate[aria-pressed=true] .rl-join{opacity:1}
 html.print-edition .rl-plate .rl-nick{stroke-dashoffset:1}
-html.print-edition .rl-plate .rl-pasted{transform-origin:128px 165px}
+html.print-edition .rl-plate .rl-pasted{transform-origin:128px 158px}
 html.print-edition .rl-plate[aria-pressed=true] .rl-pasted{opacity:0;transform:scaleX(.01) skewY(-10deg)}
 html.print-edition .rl-plate[data-rl-i="1"] .rl-move-right{transform-origin:240px 46px}
 html.print-edition .rl-plate[aria-pressed=true][data-rl-i="1"] .rl-move-right{transform:translate(335px,-50px) rotate(-12deg)}
 html.print-edition .rl-plate[data-rl-i="0"] .rl-move-left{transform-origin:96px 115px}
-html.print-edition .rl-plate[data-rl-i="0"] .rl-move-right{transform-origin:114px 118px}
+html.print-edition .rl-plate .rl-blank{transform-origin:-37px 43px}
 html.print-edition .rl-plate[data-rl-i="3"] :is(.rl-move-left,.rl-move-right){transform-origin:100px 119px}
-html.print-edition .rl-plate[aria-pressed=false][data-rl-i="0"] .rl-move-left{transform:translate(-15px,-9px) rotate(-5deg)}
-html.print-edition .rl-plate[aria-pressed=false][data-rl-i="0"] .rl-move-right{transform:translate(13px,8px) rotate(3deg)}
+html.print-edition .rl-plate[aria-pressed=false][data-rl-i="0"] .rl-move-left{transform:translate(-20px,-10px) rotate(2deg)}
+html.print-edition .rl-plate[aria-pressed=false] .rl-blank{transform:translate(17px,-13px) rotate(5deg)}
 html.print-edition .rl-plate[aria-pressed=false][data-rl-i="3"] .rl-move-left{transform:translate(-30px,6px) rotate(8deg)}
 html.print-edition .rl-plate[aria-pressed=false][data-rl-i="3"] .rl-move-right{transform:translate(30px,2px) rotate(-6deg)}
 html.print-edition .rl-plate[aria-pressed=true] .rl-nick{stroke-dashoffset:0}
@@ -78,13 +81,16 @@ html.print-edition .rl-plate[aria-pressed=true] .rl-nick{stroke-dashoffset:0}
  html.print-edition .rl-plate[data-rl=inspect][aria-pressed=true] .rl-images{animation:rl-lift .78s ease}
  html.print-edition .rl-plate[data-rl=inspect][aria-pressed=true] .rl-on{animation:rl-label .3s .23s backwards}
  html.print-edition .rl-plate[data-rl=compare][aria-pressed=true] .rl-caption>.rl-on{animation:rl-label .28s .72s backwards}
- html.print-edition .rl-plate[data-rl=compare][aria-pressed=true][data-rl-i="0"] .rl-caption>.rl-on{animation-delay:1.11s}
+ html.print-edition .rl-plate[data-rl=compare][aria-pressed=true][data-rl-i="0"] .rl-caption>.rl-on{animation:rl-answer .28s 1.65s backwards}
  html.print-edition .rl-plate .rl-move-left,html.print-edition .rl-plate .rl-move-right{transition:transform .52s cubic-bezier(.44,.02,.26,1)}
  html.print-edition .rl-plate .rl-pasted{transition:transform .37s ease,opacity .08s}
- html.print-edition .rl-plate[aria-pressed=true] .rl-join{transition:opacity .08s .61s}
- html.print-edition .rl-plate[aria-pressed=true] .rl-pasted{transition:transform .52s .59s cubic-bezier(.19,.04,.52,.98),opacity .12s 1s}
- html.print-edition .rl-plate[aria-pressed=false][data-rl-i="0"] :is(.rl-move-left,.rl-move-right){transition-delay:.25s}
- html.print-edition .rl-plate[aria-pressed=true][data-rl-i="0"] .rl-move-right{transition-delay:.12s}
+ html.print-edition .rl-plate .rl-blank{transition:transform .45s cubic-bezier(.27,.06,.21,1)}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-catches{transition:opacity .12s .33s}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-single{transition:stroke-dashoffset .35s .45s ease-out}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-pasted{transition:transform .51s .8s cubic-bezier(.19,.04,.52,.98),opacity .12s 1.19s}
+ html.print-edition .rl-plate[aria-pressed=true][data-rl-i="0"] .rl-move-left{transition:transform .45s .95s cubic-bezier(.38,.06,.4,1)}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-join{transition:opacity .07s 1.38s}
+ html.print-edition .rl-plate[aria-pressed=true] .rl-holder{transition:opacity .19s 1.45s}
  html.print-edition .rl-plate[aria-pressed=true][data-rl-i="1"] .rl-move-right{transition-duration:.79s;transition-delay:.23s}
  html.print-edition .rl-plate[aria-pressed=true] .rl-pull{transform-origin:239px 46px;animation:rl-tighten .48s forwards}
  html.print-edition .rl-plate[aria-pressed=true] .rl-pendant{transform-origin:110px 28px;animation:rl-tug .79s ease-in-out}
@@ -105,6 +111,7 @@ html.print-edition .rl-plate[aria-pressed=true] .rl-nick{stroke-dashoffset:0}
  74%{transform:translateY(2px) scale(.98)}
 }
 @keyframes rl-label{from{opacity:0}to{opacity:1}}
+@keyframes rl-answer{from{opacity:0;visibility:hidden}}
 @keyframes rl-tighten{to{transform:scaleY(.24) rotate(-9deg)}}
 @keyframes rl-tug{35%{transform:rotate(7deg)}65%{transform:rotate(21deg)}}
 @keyframes rl-wash{

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-const url='http://localhost:'+(process.env.PORT||4335)+'/room'
+const url='http://localhost:'+(process.env.PORT||4337)+'/room'
 const seats=[0,1,2,3]
 
 async function fourPlayers(){
@@ -127,7 +127,10 @@ for(const forced of [true,false]){
    await move(0,'press',{id:2})
    await move(0,'press',{id:2},true)
    await checkViews(move,p,'pending')
-   await move(1,'press',{id:2})
+   await move(1,'press',{id:2},true)
+   assert.deepEqual((await move(0,'resume')).shown,[])
+   await move(1,'press',{id:2,putDown:1,second:0})
+   assert.deepEqual((await move(0,'resume')).shown,[1,2])
  }else await move(2,'show',{id:2})
  await checkViews(move,p,'expired')
  await deal(move,3,p,'accept',true)
@@ -135,4 +138,31 @@ for(const forced of [true,false]){
  await move(2,'offer',{id:2,to:3,term:0},true)
  await checkViews(move,p,'expired')
 }
-console.log('four-player pact permissions, privacy, counters, replay and expiry ok')
+{
+ const move=await fourPlayers()
+ const exchange=await offer(move,1,2,'swap')
+ await deal(move,0,exchange,'accept',true)
+ await deal(move,2,exchange,'counter',true)
+ const a=await deal(move,2,exchange,'accept')
+ const b=await move(1,'resume')
+ assert.match(only(a,exchange.key).confidence,/黄穗系在/)
+ assert.match(only(b,exchange.key).confidence,/墙头/)
+ assert.deepEqual(a.shown,[1,2])
+ await deal(move,2,exchange,'accept',true)
+ const other=await move(3,'resume')
+ assert.deepEqual(other.pacts,[])
+ assert.deepEqual(other.tableRecent.map(e=>e.actor),[1,2])
+ assert(!JSON.stringify(other).includes(exchange.key))
+ await move(3,'testify',{id:1},true)
+ await move(1,'testify',{id:2})
+ assert.match((await move(2,'testify',{id:1})).hearings[0].finding,/黄穗/)
+}
+{
+ const move=await fourPlayers()
+ const p=await offer(move,0,2,'swap')
+ await move(2,'show',{id:2})
+ assert.equal(only(await move(0,'resume'),p.key).status,'expired')
+ await deal(move,2,p,'accept',true)
+ assert.deepEqual((await move(1,'resume')).shown,[2])
+}
+console.log('four-player pact permissions, privacy, swaps, counters, replay and expiry ok')

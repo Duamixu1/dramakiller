@@ -90,11 +90,12 @@ dialog .question,dialog .entry{border-bottom:1px solid #113d374f}
  .title button{padding:10px 8px}
 }
 @media(max-width:740px) and (orientation:portrait),(max-aspect-ratio:4/5){
- .home .view{background-size:auto 54%;background-position:85% bottom}
- .home .view:before{content:"";position:absolute;inset:0 0 51%;background:var(--pulp);clip-path:polygon(0 0,100% 0,100% 98%,89% 99%,86% 97%,69% 100%,45% 98%,33% 99%,25% 97%,0 100%)}
+ .home .view{--hill:min(54%,104vw);background-size:auto var(--hill);background-position:99% bottom}
+ .home .view:before{content:"";position:absolute;inset:0 0 calc(var(--hill) - 1.6%);background:var(--pulp);clip-path:polygon(0 0,100% 0,100% 98%,89% 99%,86% 97%,69% 100%,45% 98%,33% 99%,25% 97%,0 100%)}
  .home main{min-height:auto;display:block}
  .home header{padding:14px 5%}
- .home .title{position:static;width:auto;transform:rotate(-2deg);margin-inline:3%;padding:2vh 3% 0}
+ .home .title{position:static;width:auto;transform:rotate(-2deg);margin-inline:3%;padding:clamp(2vh,calc(32vh - 228px),8vh) 3% 0}
+ .home .actions:has([data-act=resume]){display:grid;grid-template-columns:max-content max-content}
  .title h1{font-size:58px;margin:14px 0}
  .title p{font-size:18px;line-height:1.65;margin-bottom:13px}
  .title .sub{font-size:16px}
@@ -117,6 +118,7 @@ dialog .question,dialog .entry{border-bottom:1px solid #113d374f}
  .home .glass{font-size:14px;padding:7px}
 }
 @media(max-width:390px){
+ .home nav button[data-act=dock]{font-size:0;gap:0}
  .home nav button[data-act="help"],.home nav button[data-act="demo"]{font-size:0}
  .title h1{font-size:50px}
  .title p{font-size:16px}
@@ -125,8 +127,8 @@ dialog .question,dialog .entry{border-bottom:1px solid #113d374f}
 @media(max-height:700px){
  .home .title{padding-top:0}
  .title h1{margin:6px 0}
- .home .view{background-size:auto 49%;background-position:82% bottom}
- .home .view:before{bottom:47%}
+ .home .view{--hill:min(49%,104vw)}
+ .home:has([data-act=resume]) .view{--hill:min(45%,100vw)}
 }
 @media(max-height:700px) and (orientation:landscape){
  .home .view{background-size:100% 100%}

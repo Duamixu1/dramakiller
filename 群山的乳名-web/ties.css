@@ -5,6 +5,8 @@ dialog[data-tab=thread] .pact-terms{gap:6px;margin:18px 0}
 dialog[data-tab=thread] .leverage{font-size:16px}
 .receipts{margin:12px 0;border-left:3px solid var(--stamp);padding-left:16px}
 dialog[data-tab=compose] details{margin-bottom:12px}
+.pact-rule{margin-block:10px 6px;padding:7px 0;border-top:1px dashed currentColor;line-height:1.6}
+dialog .pact-rule{color:var(--ink)}
 dialog:is([data-tab=thread],[data-tab=compose],[data-tab=break]) .actions button{padding:10px 11px;gap:6px}
 dialog[data-tab=compose] :is(.actions,h4){margin-block:12px}
 dialog[data-tab=compose] button:not(.picked,.primary){border-bottom:1px solid}

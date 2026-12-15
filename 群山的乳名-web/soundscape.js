@@ -4,7 +4,7 @@
   let enabled = true
   try { enabled = localStorage.getItem(preference) !== 'off' } catch {}
   let ctx, master, sea, strings, cues, noise, phraseTimer
-  let scene = null, ducked = false, phrase = 0, chant
+  let scene = null, ducked = false, phrase = 0, chant, surfLevel = null
   const oneShots = new Set()
   const last = new Map()
   const audible = () => enabled && !document.hidden
@@ -84,7 +84,7 @@
   function setMix() {
     if (!ctx) return
     const quiet = scene === 2 || scene === 3
-    ramp(sea.gain, quiet ? .56 : .95, .8)
+    ramp(sea.gain, surfLevel ?? (quiet ? .56 : .95), .8)
     ramp(strings.gain, quiet ? .15 : scene === 1 ? .55 : 1, .6)
     ramp(master.gain, !audible() ? 0 : ducked ? .035 : .61, ducked ? .024 : .13)
   }
@@ -174,13 +174,90 @@
     } catch { enabled = false }
   }
 
-  function cue(name) {
+  function cue(name,pan=0) {
     if (!ctx || !audible() || ducked) return
     const t = ctx.currentTime
     if (t - (last.get(name) ?? -1) < .12) return
     last.set(name, t)
     const still=window.matchMedia('(prefers-reduced-motion: reduce)').matches
     switch (name) {
+      case 'boardStep':case 'stoneStep':{
+        const wet=name==='stoneStep',side=position(cues,pan)
+        const note=(wet?82:119)+(Math.random()-.5)*9
+        partial(side,note,t,.095,.008,.155)
+        partial(side,note*(wet?3.14:1.74),t+.014,.031,.004,.124)
+        rustle(t+.018,pan,wet?1620:760,wet?.205:.118)
+        if(wet)partial(position(cues,-pan),note*2,t+.145,.023,.015,.328)
+        break
+      }
+      case 'bough':
+        rustle(t,pan,3750,.72)
+        rustle(t+.28,pan*.47,2680,.64)
+        break
+      case 'drip':
+        for(let i=0;i<3;i++){
+          const at=t+i*.219,side=position(cues,pan*(i%2?-1:1))
+          partial(side,620+pan*100,at,.067/(1+i*2),.004,.14)
+          partial(side,940+pan*110,at+.032,.044/(1+i*2),.007,.25)
+        }
+        break
+      case 'inkRub':
+        rustle(t+.31,.14,885,.24)
+        rustle(t+.51,.22,1450,.34)
+        break
+      case 'brass':case 'lamp':case 'stub':case 'sheet':case 'wood':{
+        const side=position(cues,Math.max(-.88,Math.min(.88,pan)))
+        const key=name==='brass',paper=name==='stub'||name==='sheet'
+        partial(side,key?172:127,t,.091,.004,.145)
+        partial(side,273,t+.018,.041,.003,.09)
+        if(paper){
+          rustle(t,pan,name==='stub'?2620:1490,.24)
+          rustle(t+.14,pan,1140,.19)
+        }else if(key){
+          for(const f of [1283,2071,3106])partial(side,f,t,.022,.002,.44)
+          partial(side,1310,t+.114,.017,.003,.23)
+        }else if(name==='lamp'){
+          partial(side,588,t+.05,.047,.004,.35)
+          partial(side,484,t+.154,.02,.004,.23)
+        }
+        break
+      }
+      case 'pulse':
+        partial(cues, 82, t+.12, .14, .015, .19)
+        partial(cues, 63, t+.36, .12, .026, .24)
+        break
+      case 'stampTwice':
+        for (const [i, delay] of [.46, 1.19].entries()) {
+          const at = t + delay
+          partial(cues, 97, at, .17, .003, .14)
+          partial(cues, 181, at, .084, .002, .075)
+          rustle(at, i ? .3 : -.3, 862, .144)
+        }
+        break
+      case 'give':
+        rustle(t, -.44, 680, .54)
+        partial(cues, 116, t+.63, .11, .005, .18)
+        break
+      case 'turn':
+        rustle(t+.08, .31, 1150, .56)
+        rustle(t+.49, -.26, 2100, .47)
+        partial(cues, 96, t+1.1, .11, .008, .16)
+        break
+      case 'tide':
+        rustle(t, -.4, 320, 2.3)
+        rustle(t+.46, .42, 510, 2.12)
+        partial(cues, 69, t+.68, .12, .08, .59)
+        partial(cues, 60, t+.94, .09, .05, .52)
+        break
+      case 'unlock':
+        partial(cues, 227, t+.25, .084, .01, .13)
+        bell(cues, 892, t+.34, -.22, .033)
+        rustle(t+.58, .17, 1190, .55)
+        break
+      case 'rub':
+        rustle(t + .49, .28, 1120, .23)
+        rustle(t + .68, .18, 1730, .28)
+        break
       case 'paper':
         rustle(t, -.16, 2800, .23)
         rustle(t + .072, .13, 1800, .18)
@@ -234,6 +311,13 @@
       return enabled
     },
     unlock,
+    distance(level) {
+      if(surfLevel===level)return
+      if(level===null){surfLevel=null;setMix();return}
+      if(surfLevel!==null&&Math.abs(surfLevel-level)<.012)return
+      surfLevel=level
+      if(ctx)ramp(sea.gain,level,.3)
+    },
     stage(n) {
       if (scene === n) return
       scene = n

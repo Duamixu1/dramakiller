@@ -1,0 +1,19 @@
+#recover{display:grid;grid-template-columns:1fr;gap:14px}
+.pass{margin:16px auto;max-width:100%}
+.pass code{display:block;white-space:normal;overflow-wrap:anywhere;font:500 18px/1.65 monospace;user-select:all}
+.pass[open]{padding:14px;border:1px dashed currentColor}
+.play article .next span{overflow-wrap:anywhere}
+.reasoning,.pledge-note{border-inline-start:2px solid currentColor;padding-left:14px}
+.play article .reasoning p,.play article .pledge-note p{font-size:17px}
+.proof-note{margin:14px 0;line-height:1.6}
+.proof-note summary{font-size:17px}
+.hearing{border-top:1px dashed currentColor;padding:12px 0;margin:14px 0}
+dialog[data-tab=voice] .voice-answer{border-left:2px solid currentColor;padding-left:12px}
+dialog[data-tab=chat] form{flex-wrap:wrap}
+dialog[data-tab=chat] select{max-width:100%}
+dialog[data-tab=chat] input{min-width:105px}
+.testimony,dialog p{overflow-wrap:anywhere}
+@media(max-width:490px){
+ dialog[data-tab=chat] select{width:100%;flex:1 0 100%}
+ dialog[data-tab=chat] input{flex:1}
+}

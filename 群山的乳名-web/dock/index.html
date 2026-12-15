@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>木偶剧场 · 群山的乳名</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/dock/style.css">
+<script type="importmap">{"imports":{"three":"/dock/three.module.js"}}</script>
+<script src="/soundscape.js" defer></script>
+<script src="/icons.js" defer></script>
+</head>
+<body>
+<canvas id="world" aria-label="小满眼前的春祭码头，拖动环顾"></canvas>
+<div id="veil"></div>
+<header><a href="/" aria-label="群山的乳名 · 试演首页"><i data-lucide="mountain-snow"></i>群山的乳名</a><span>码头　·　小满</span>
+<nav><button id="sound" aria-label="环境声"><i data-lucide="volume-2"></i></button><button id="center" title="视角复位" aria-label="视角复位"><i data-lucide="focus"></i></button><button id="menu" title="试演菜单" aria-label="试演菜单"><i data-lucide="menu"></i></button></nav></header>
+<button id="point" hidden><span></span></button>
+<section id="line" hidden>
+  <div id="clock" hidden></div>
+  <div id="speech" aria-live="polite"><strong id="name"></strong><p id="words"></p></div>
+  <div id="actions"></div>
+</section>
+<div id="wait" role="status">潮声渐近…</div>
+<dialog><div id="inside"></div></dialog>
+<noscript>请启用 JavaScript。</noscript>
+<script type="module" src="/dock/main.js"></script>
+</body></html>

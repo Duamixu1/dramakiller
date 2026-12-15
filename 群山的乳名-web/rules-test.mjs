@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {setTimeout as delay} from 'node:timers/promises'
 
-const url='http://localhost:'+(process.env.PORT||4335)+'/room'
+const url='http://localhost:'+(process.env.PORT||4337)+'/room'
 async function play(me){
  let state
  async function move(op,fields={},reject=false){

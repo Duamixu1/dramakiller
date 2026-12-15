@@ -21,12 +21,13 @@
   const bowl=p('M126 144L153 124Q186 114 194 83Q210 29 270 31Q345 26 368 79L384 112L431 143Q405 169 277 178Q149 167 126 144Z')+
     p('M165 126Q196 111 202 82Q222 37 265 42L250 51L271 48Q229 58 210 108L223 105L200 116Z M334 58Q358 70 364 107L387 126L356 114Z',jade)+
     p('M194 107Q213 52 253 49Q223 57 208 102ZM307 46L342 62L326 48Z',paper)+
-    repeat(9,i=>p('M'+(230+11*i)+' '+(83-Math.round(Math.sin(i*.4)*11))+'l5 -9l-2 13Z',paper))+
+    p('M224 86L230 72L228 84ZM232 82L238 69L235 82ZM326 80L322 68L329 81ZM335 81L330 69L339 84Z',paper)+
     p('M169 118Q259 75 387 108L400 121Q257 85 156 129ZM180 103Q266 64 374 97L377 101Q254 72 172 111Z',rust)+
     p('M135 143Q274 92 421 143Q286 200 135 143Z',paper)+
     p('M150 144Q263 107 409 143Q274 182 150 144Z')+
     p('M165 144Q270 119 394 143L366 146L381 141Q265 131 165 144Z',jade)+
     l('M183 157Q254 181 378 157',jade,2)+flower(277,98,1.13)
+  const engraving=g('inscription','<text x="280" y="80" text-anchor="middle" font-size="36" font-family="var(--brush, serif)" fill="'+paper+'">小半</text>')
   const clapper=g('tongue',p('M269 124L292 124L288 156Q310 169 296 188L278 194Q249 185 264 162L273 157Z')+
     p('M274 131L284 132L281 155L277 155Z M265 177Q264 166 274 165L269 177L275 186Z',paper)+
     l('M281 186L293 177',jade,3))
@@ -62,6 +63,8 @@
       [data-pb=bound] .pb-ripple{animation:pb-heart 3.75s ease-out calc(var(--pb-i) * .3s - 1s) infinite}
       [data-pb=open] .pb-ripple{animation:pb-waves 1.55s ease-out calc(var(--pb-i) * .31s + 1.03s) both}
       [data-pb=open] .pb-tongue{animation:pb-chime 1.65s ease-in-out .8s both}
+      [data-pb=open] .pb-inscription{animation:pb-uncover .28s .86s ease-out backwards}
+      @keyframes pb-uncover{from{opacity:0}}
       [data-pb=open] .pb-cover{opacity:1}
       [data-pb=open] .pb-strip{animation:pb-peel .64s cubic-bezier(.38,.06,.68,1) var(--pb-delay) both}
       [data-pb=open] .pb-knot{animation:pb-unwind .47s ease-in both}
@@ -78,5 +81,5 @@
       @keyframes pb-loose{0%,30%{transform:none}100%{transform:translate(157px,126px) rotate(-6deg);opacity:0}}
     }
   </style>`
-  window.printBell=lifted=>'<svg xmlns="http://www.w3.org/2000/svg" class="bell-scene" role="img" aria-label="'+(lifted?'露出铃舌的银铃':'十五层毡覆盖着耳铃')+'" viewBox="0 0 560 218" data-pb="'+(lifted?'open':'bound')+'">'+style+reeds+pool+g('ripples',pulse)+ear+bowl+clapper+g('cover',felt+ties)+'</svg>'
+  window.printBell=lifted=>'<svg xmlns="http://www.w3.org/2000/svg" class="bell-scene" role="img" aria-label="'+(lifted?'银铃露出刻字「小半」':'十五层毡覆盖着耳铃')+'" viewBox="0 0 560 218" data-pb="'+(lifted?'open':'bound')+'">'+style+reeds+pool+g('ripples',pulse)+ear+bowl+(lifted?engraving:'')+clapper+g('cover',felt+ties)+'</svg>'
 })()

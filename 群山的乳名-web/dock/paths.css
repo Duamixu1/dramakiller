@@ -1,0 +1,29 @@
+html[data-walking] :is(header,main,#point,#line,#walk-stop,#table-stage>:not(canvas),#notice){visibility:hidden!important;pointer-events:none}
+html[data-walking] #table-stage::after{opacity:0}
+.footpath,#walk-stop{
+ position:fixed;inset:0;z-index:35;display:flex;align-items:flex-end;justify-content:flex-end;
+ gap:12px;padding:0 5% max(5vh,env(safe-area-inset-bottom)) 5%;
+ background:linear-gradient(0deg,#061e20ab,transparent 24%);color:#fff1cc;
+ touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none
+}
+.footpath:active{cursor:grabbing}
+.footpath div,#walk-stop strong{margin-right:auto}
+.footpath strong,#walk-stop strong{display:block;font:400 32px/1.5 Brush,serif;letter-spacing:.08em;text-shadow:0 2px 6px #071a18}
+.footpath i{display:block;width:150px;height:3px;background:#fff2c844}
+.footpath i::before{content:'';display:block;transform-origin:left;background:#ffb47a;transform:scaleX(var(--progress));height:100%}
+html body .footpath button,#walk-stop button{
+ color:#fff2cb;background:#123833e6;font:400 18px/1.3 var(--serif,WenKai,serif);
+ border:0;border-radius:3px;padding:12px 17px;cursor:pointer;box-shadow:none;min-height:44px
+}
+html body .footpath button:hover,#walk-stop button:last-child{background:#a63716}
+html body .footpath button:focus-visible{outline:2px solid #ffc371;outline-offset:3px}
+#walk-stop{cursor:auto}
+.walk-preview #table-stage,.walk-preview #table-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.walk-preview #table-stage>:not(canvas){display:none!important}
+.walk-preview header{z-index:36}
+@media(max-width:600px){
+ .footpath,#walk-stop{gap:6px;padding-inline:4%}
+ html body .footpath button,#walk-stop button{font-size:16px;padding:10px}
+ .footpath strong,#walk-stop strong{font-size:24px}
+ .footpath i{width:104px}
+}

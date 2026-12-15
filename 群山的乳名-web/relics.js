@@ -9,7 +9,7 @@
   const label=(x,y,str,size=18,color=ink)=>'<text text-anchor="middle" x="'+x+'" y="'+y+'" fill="'+color+'" font-size="'+size+'" font-weight="700" font-family="Songti SC,STSong,serif">'+str+'</text>'
   const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
   const printed=()=>document.documentElement.classList.contains('print-edition')
-  const pine='#113d37', stamp='#c43d16', pulp='#f6e6bf', jade='#55967e'
+  const pine='#113d37', stamp='#c43d16', pulp='#f6e6bf', jade='#55967e', indigo='#275888'
   const block=(d,f=pine)=>path(d,f,'none')
   const cuts=(x,y,n,dx,dy,angle,f=pulp)=>repeat(n,i=>
     g('translate('+(x+dx*i)+' '+(y+dy*i)+') rotate('+(angle+Math.sin(17*i)*9)+')',
@@ -130,26 +130,48 @@
     ['银片上刻着「左耳」','毡角藏着缝补过的旧线']
   ]
   const reveal=[
-    ['拼合票根','冬渡担保 · 两半歪星接上了'],
+    ['核验冬七','冬渡担保 · 两半歪星接上了'],
     ['掀开值签','三更封蜡压住了蓝单线'],
     ['等潮退去','桥下，也有一只单手可解的结'],
     ['合上舌叶','连横过梨身的刀痕都合上了']
   ]
+  // The original leaf returns to the red binding. The replacement stays pinned
+  // while the stub slides down to meet it. Both share the torn star at y=115.
+  function winterTicket(){
+    const book=block('M-54 19L39 14L46 138L30 146L-52 147Z')+
+      block('M-47 23L35 17L44 137L32 143L-47 143Z',jade)+
+      repeat(4,j=>line('M-54 '+(43+j*23)+'h11m-11 5h11',stamp,2))
+    const blank=g('',paper('M-44 22L40 19L43 129L31 138L-44 139Z')+
+      line('M-29 32L32 30L33 127L-29 129Z',stamp,1.9)+
+      line('M-24 37L27 35L28 122L-24 124Z',stamp,.85)+
+      block('M30 138L29 126L43 129Z',jade)+
+      repeat(4,j=>dot(-37,45+j*23,3.4,pine))+
+      line('M-37 44Q-41 42 -45 43M-37 48L-45 48',stamp,2)+
+      g('',repeat(3,j=>line('M-37 '+(67+j*23)+'l-8 -1m8 5h-8',stamp,2)),'rl-catches'),'rl-blank')
+    const page=paper('M0 116L70 118L78 115L127 118L133 115L183 116L185 175L175 185L1 184Z')+
+      repeat(3,j=>dot(9,127+j*23,3.2,pine))+
+      line('M9 173Q5 150 9 150L9 127Q3 120 -5 128L-10 134',indigo,3.4,'class="rl-single" pathLength="1" stroke-dasharray="1"')+
+      path('M76 115L116 115L118 137L96 126L71 137Z',red,'#82352c',1)+
+      label(73,155,'冬渡担保',19,green)+g('',label(73,178,'',20,pine),'rl-holder')+
+      repeat(7,j=>line('M'+(142+j*2)+' 169q-14 -35 2 -35t7 32',red,1))+
+      block('M175 184L174 173L185 175Z',jade)+
+      g('',path('M21 137L126 135L128 181L22 182Z',pine,pine,2)+
+        label(74,165,'春祭见证',19,pulp)+block('M21 137L38 137L21 151Z',jade),'rl-pasted')
+    return book+blank+g('translate(61 -31)',page+g('',ticket(false),'rl-move-left')+
+      g('',block('M76 112L113 111L115 118L98 116L78 118Z',stamp),'rl-join'))
+  }
   function compareArt(i){
     const left=part=>g('',part,'rl-move-left')
     const right=part=>g('',part,'rl-move-right')
     const detail=(cls,part)=>printed()?g('',part,'rl-'+cls):''
-    if(i===0)return g('translate(1 -25)',left(ticket(false))+right(
-      paper('M15 115L70 118L78 115L127 118L133 115L183 116V173L19 171Z')+
-      path('M76 115L116 115L118 139L96 126L71 139Z',red,'#82352c',1)+
-      label(82,160,'冬 渡 担 保',16,green)+
-      detail('pasted',path('M24 139L128 137L129 166L24 168Z',pine,pine,2)+label(78,159,'春 祭 见 证',16,pulp)+block('M24 139L37 139L25 149Z',jade))+
-      repeat(7,j=>line('M'+(142+j*2)+' 154q-14 -30 2 -28t7 27',red,1)))+
-      detail('join',block('M76 112L113 111L115 118L98 116L78 118Z',stamp)))
+    if(i===0)return winterTicket()
     if(i===1)return g('translate(-42 -2)',paper('M16 30H270V134H16Z')+label(83,73,'二更　砾生',17)+label(81,108,'三更　交匣',17)+
       line('M25 82H144M154 41V120','#bc804c',2)+
-      line('M183 35C172 83 216 103 213 131','#356ba3',6)+
-      dot(197,82,31,'#853629')+dot(197,80,26,'#d66841')+dot(197,79,21,'#b63d29')+label(197,85,'封',21,pale)+
+      repeat(3,j=>dot(177,44+j*37,6,pine)+dot(219,44+j*37,5,pine))+
+      line('M174 35Q172 59 174 81T174 130M181 35Q179 59 181 81T181 130',stamp,3.5)+
+      line('M219 35Q222 58 219 81T219 130',indigo,5)+
+      dot(220,79,25,'#853629')+dot(220,78,22,'#d66841')+label(220,85,'封',21,pale)+
+      line('M211 54L215 51L218 54L222 50L226 52',pulp,2)+
       right(detail('witness',paper('M11 24L147 26L260 22L275 29V140L9 138Z')+
         line('M25 34L260 32L262 131L21 128Z',red,2.5)+
         g('translate(25 34) scale(.68)',lamp(false)))+
@@ -177,11 +199,13 @@
     [stamp,[red,gold,'#ec6744','#ad3820','#f09a44','#fbd977','#d66841','#b63d29']],
     [pulp,[pale,'#f1d89c','#f8e2ad','#fdf0cb','#ffd196','#ead5a7','#fff7da','#ffdc89','#fff1cb','#cadbd4','#fff4cd','#ebc17a','#f7da97','#bee4d5','#c9b782']]
   ].flatMap(([tone,colors])=>colors.map(c=>[c,tone])))
-  function art(content,view='-60 0 320 160'){
+  function art(content,view='-60 0 320 160',fine=false){
     if(printed()){
       content=content.replace(/#[0-9a-f]{6}/g,c=>tones.get(c)||c)
         .replace(/stroke-width="([\d.]+)"/g,(_,n)=>'stroke-width="'+(n<2.6?Number(n)*1.5:n)+'"')
-      return '<svg class="rl-art rl-print" aria-hidden="true" viewBox="'+view+'" xmlns="http://www.w3.org/2000/svg" stroke-linejoin="bevel" stroke-linecap="square">'+content+'</svg>'
+      // Keep the grain off the fine counters of the receipts' lettering.
+      const texture=fine?'<defs><filter id="rl-fine"><feTurbulence type="fractalNoise" baseFrequency=".14" numOctaves="3" result="grain" seed="18"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="1.15" xChannelSelector="R" yChannelSelector="G"/></filter></defs>':''
+      return '<svg class="rl-art rl-print'+(fine?' rl-fine':'')+'" aria-hidden="true" viewBox="'+view+'" xmlns="http://www.w3.org/2000/svg" stroke-linejoin="bevel" stroke-linecap="square">'+texture+content+'</svg>'
     }
     return '<svg class="rl-art" aria-hidden="true" viewBox="'+view+'" xmlns="http://www.w3.org/2000/svg" stroke-linejoin="round" stroke-linecap="round">'+content+'</svg>'
   }
@@ -191,7 +215,7 @@
     const back=compare?'':art(pieces[i](true))
     const a=compare?text[0]:'翻面',b=compare?'复原':'翻回'
     return '<button type="button" class="rl-plate" data-rl="'+(compare?'compare':'inspect')+'" data-rl-i="'+i+'" aria-pressed="false" title="'+a+'">'+
-      '<span class="rl-images">'+art(front)+back+'</span>'+
+      '<span class="rl-images">'+art(front,undefined,compare&&i<2)+back+'</span>'+
       '<span class="rl-caption"><span class="rl-off">'+(compare?'':text[0])+'</span><span class="rl-on">'+text[1]+'</span>'+
       '<span class="rl-action"><i data-lucide="rotate-cw"></i><span class="rl-off">'+a+'</span><span class="rl-on">'+b+'</span></span></span></button>'
   }
@@ -206,13 +230,19 @@
     if(el.dataset.rl==='compare'){
       clearTimeout(chime)
       const still=window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      const delay=printed()&&!still?[640,740,1250,815][el.dataset.rlI]:0
+      const delay=printed()&&!still?[1450,740,1250,815][el.dataset.rlI]:0
       if(open)chime=setTimeout(()=>{
         if(el.isConnected&&el.closest('dialog[open]')&&el.getAttribute('aria-pressed')==='true')window.coast?.cue?.('match')
       },delay)
     }
   })
   window.relics={
+    inscribe(panel,i,result){
+      if(i!==0)return
+      const holder=panel.querySelector('.rl-holder text')
+      const name=result.match(/领票人?[「：\s]*([\u4e00-\u9fff]{2,3})/)?.[1]
+      if(holder&&name)holder.textContent='领票 '+name
+    },
     icon:i=>pieces[i]?'<span class="rl-icon">'+art(pieces[i](false),'0 0 200 160')+'</span>':'',
     inspect:i=>pieces[i]?plate(i,false):'',
     compare:i=>reveal[i]?plate(i,true):''

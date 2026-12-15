@@ -1,0 +1,58 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+
+const browser=await chromium.launch({channel:'chrome',args:['--disable-crashpad-for-testing']})
+const p=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,isMobile:true})
+p.setDefaultTimeout(22000)
+const errors=[],rooms=[]
+p.on('pageerror',e=>errors.push(e.message))
+p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+p.on('request',r=>{if(r.url().endsWith('/room'))rooms.push(r.method())})
+const go=p.locator('#go'),bar=p.locator('.footpath')
+const progress=()=>bar.evaluate(el=>Number(el.style.getPropertyValue('--progress')))
+const reached=name=>p.waitForFunction(name=>document.querySelector('.footpath strong')?.textContent===name,name)
+const fits=()=>bar.evaluate(el=>[...el.children].every(child=>{
+ const r=child.getBoundingClientRect()
+ return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&r.height<100
+}))
+try{
+ await p.goto('http://localhost:'+(process.env.PORT||4337)+'/walk')
+ await go.tap()
+ await reached('红桥')
+ assert(await fits())
+ await bar.getByText('停步').tap()
+ const before=await progress()
+ await p.mouse.move(190,340)
+ await p.mouse.down()
+ await p.mouse.move(310,355,{steps:7})
+ await p.mouse.up()
+ await p.waitForTimeout(250)
+ assert.equal(await progress(),before)
+ await bar.getByText('继续走').tap()
+ await reached('梨园')
+ await reached('问山台')
+ await go.waitFor()
+ await go.tap()
+ await reached('退潮石阶')
+ assert(await fits())
+ await reached('红桥下')
+ await reached('梨根深处')
+ await reached('左耳铃')
+ await go.waitFor()
+ await go.tap()
+ await go.tap()
+ await bar.getByText('直接到达').tap()
+ await go.tap()
+ await bar.waitFor()
+ await p.emulateMedia({reducedMotion:'reduce'})
+ await go.waitFor()
+ for(let i=0;i<3;i++){
+   await go.tap()
+   assert.equal(await bar.count(),0)
+ }
+ assert.equal(await p.locator('#walk-stop strong').innerText(),'山腹左耳铃')
+ assert.deepEqual(rooms,[])
+ assert.deepEqual(errors,[])
+ console.log('✓ 手机两条步道、驻足环顾、自动抵达、跳过、减少动态与排练存档隔离')
+}finally{await browser.close()}
+process.exit()

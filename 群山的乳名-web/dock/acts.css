@@ -1,0 +1,40 @@
+.later-act #table-stage .ink-mark{touch-action:none;cursor:grab}
+.later-act #table-stage .ink-mark:active{cursor:grabbing}
+.later-act .table-caption span{-webkit-line-clamp:4}
+.later-act #table-stage .ink-actions button{white-space:nowrap}
+.later-act #table-stage .ink-actions{max-width:55%;flex-wrap:wrap}
+.later-act #table-stage.aside-shot .table-say{display:none}
+.later-act #table-stage.aside-shot .ink-actions{right:4%;max-width:49%}
+.later-act #table-stage.aside-shot .table-caption{right:54%}
+.later-act #table-stage.many .ink-actions button{padding:12px;font-size:17px}
+.later-act #table-stage.reading .table-caption:after{display:block;content:"";height:3px;width:100%;background:#f3bb77;transform-origin:left;animation:chant-clock var(--remaining) linear both}
+@keyframes chant-clock{to{transform:scaleX(0)}}
+.later-act .ink-tip{max-width:46%;text-align:right}
+.later-act #table-stage:has(.ink-actions button:nth-child(5)) .ink-tip{display:none}
+.later-act #table-stage:not(.aside-shot) [data-act=tableMatch]{right:calc(4% + 228px)}
+.later-act .ink-title b{font-size:29px}
+@media(max-width:970px),(max-aspect-ratio:1/1){
+ .later-act #table-stage.aside-shot .ink-actions,.later-act #table-stage .ink-actions{max-width:none;justify-content:start;gap:5px}
+ .later-act #table-stage.aside-shot .table-caption{right:5%}
+ .later-act #table-stage:not(.aside-shot) [data-act=tableMatch]{right:calc(5% + 57px)}
+ .later-act #table-stage.many .ink-actions button{font-size:15px;padding:10px 8px}
+ .later-act #table-stage .ink-tip{max-width:90%;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ .later-act .ink-title b{font-size:22px}
+ .later-act .table-caption{bottom:105px}
+ .later-act .many .table-caption{bottom:125px}
+ .later-act #table-stage.many .ink-tip{display:none}
+}
+@media(max-width:410px){
+ .later-act .ink-title{gap:4px}
+ .later-act .ink-title b{font-size:20px}
+ .later-act #table-stage .ink-actions button{padding:12px 6px;font-size:15px}
+ .later-act .table-caption span{font-size:17px}
+}
+@media(max-height:550px) and (orientation:landscape){
+ .later-act #table-stage .table-caption,.later-act #table-stage.aside-shot .table-caption{bottom:8px;right:55%}
+ .later-act #table-stage .table-caption span{font-size:14px;-webkit-line-clamp:3}
+ .later-act #table-stage .ink-actions,.later-act #table-stage.aside-shot .ink-actions{max-width:47%;justify-content:end}
+ .later-act #table-stage .ink-actions button,.later-act #table-stage.many .ink-actions button{padding:8px;font-size:14px}
+ .later-act .ink-title b{font-size:18px}
+ .later-act #table-stage .ink-tip{display:none}
+}

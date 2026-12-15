@@ -12,7 +12,7 @@ export function installVoice(server,rooms,{url=endpoint,apiKey=key}={}){
  server.on('upgrade',(req,socket,head)=>{
    if(!apiKey||!onHost(req)||req.headers.origin!=='http://'+req.headers.host||req.url!=='/voice')return socket.destroy()
    wss.handleUpgrade(req,socket,head,client=>{
-     let upstream,ready=false,phase='start',room,limit
+     let upstream,ready=false,phase='start',room,limit,caller
      const send=(ws,data)=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data))}
      const close=reason=>{
        if(phase==='closing')return
@@ -34,6 +34,7 @@ export function installVoice(server,rooms,{url=endpoint,apiKey=key}={}){
      client.on('message',(raw,binary)=>{
        if(phase==='closing')return
        if(binary){
+         if(ready&&!room.seats.includes(caller))return close('end')
          if(ready&&room.stage===4&&raw.length===640&&upstream.readyState===WebSocket.OPEN)upstream.send(raw)
          return
        }
@@ -42,6 +43,7 @@ export function installVoice(server,rooms,{url=endpoint,apiKey=key}={}){
          if(phase==='start'){
            room=rooms.get(msg.code)
            const seat=room?.seats.indexOf(msg.token)
+           caller=msg.token
            if(!msg.token||room?.stage!==4||room.waking?.length!==2||!(seat>=0))return close('unauthorized')
            if(busy)return close('busy')
            busy=true
@@ -55,7 +57,7 @@ export function installVoice(server,rooms,{url=endpoint,apiKey=key}={}){
                if(!audio&&frame.toString().includes('session.closed'))upstream.close()
                return
              }
-             if(room.stage!==4)return close('end')
+             if(room.stage!==4||!room.seats.includes(caller))return close('end')
              if(audio){
                if(ready&&client.readyState===WebSocket.OPEN)client.send(frame)
                return
