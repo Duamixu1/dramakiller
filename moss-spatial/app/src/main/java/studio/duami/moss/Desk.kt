@@ -293,6 +293,7 @@ internal class Desk(initial:Beat=Beat.OFFER,clues:Int=0,ledger:String=""){
     private var releasePoint=rest
     private var releaseTilt=Q()
     private var other=-1
+    private var supportContact=V()
     private var grasp=V()
     private var lifted=false
     private val closed=BooleanArray(2)
@@ -308,6 +309,7 @@ internal class Desk(initial:Beat=Beat.OFFER,clues:Int=0,ledger:String=""){
         beat.roots->ear.pad(side)
         beat.bridge->rope.pad(side)
         beat==Beat.JOIN->leaves.held(side)?.pad
+        loose&&other==side->paper+rotation*supportContact
         owner!=side->null
         loose||beat==Beat.TAKE->paper+rotation*contact
         beat==Beat.PEEL->curl.edge(start.z)
@@ -444,7 +446,7 @@ internal class Desk(initial:Beat=Beat.OFFER,clues:Int=0,ledger:String=""){
         paper=paper.copy(y=max(.18f+dy,paper.y))
     }
     private fun grip(h:Hand){
-        if(h.side==owner)return
+        if(h.side==owner||holding&&!loose)return
         val p=h.pin
         val ok=when(beat){
             Beat.OFFER->p.near(V(.62f,.26f,-.34f),.67f,.2f,.72f)
@@ -452,7 +454,11 @@ internal class Desk(initial:Beat=Beat.OFFER,clues:Int=0,ledger:String=""){
             Beat.TAKE,Beat.READ,Beat.FIT->{
                 val off=rotation.inv()*(p-paper)
                 if(!off.near(V(),.622f,.135f,.26f))return
-                contact=V(off.x.coerceIn(-.535f,.535f),0f,off.z.coerceIn(-.183f,.183f))
+                val point=V(off.x.coerceIn(-.535f,.535f),0f,off.z.coerceIn(-.183f,.183f))
+                // Reject two estimates of the same pinch within 3 cm.
+                if(owner>=0&&(point-contact).length()*UNIT<.03f)return
+                supportContact=contact
+                contact=point
                 relative=h.rot.inv()*rotation
                 true
             }
@@ -460,7 +466,7 @@ internal class Desk(initial:Beat=Beat.OFFER,clues:Int=0,ledger:String=""){
             Beat.SIGHT,Beat.LOCK,Beat.WAX,Beat.SLIP->watchGrip(beat,p)
             else->false
         }
-        if(ok&&(!holding||loose)){
+        if(ok){
             other=owner;owner=h.side;start=p;lifted=false;aligned=false;settling=1f
             if(beat==Beat.PEEL)curl.fit(V())
         }
@@ -506,7 +512,7 @@ internal class Desk(initial:Beat=Beat.OFFER,clues:Int=0,ledger:String=""){
         for(i in 0..1)if(hands.none{it.side==i}){
             armed[i]=false;closed[i]=false;rub[i]=null;previous[i]=null
             if(other==i)other=-1
-            if(owner==i)drop()
+            if(owner==i&&(!loose||other<0))drop()
         }
         for(h in hands){
             val i=h.side
@@ -524,12 +530,12 @@ internal class Desk(initial:Beat=Beat.OFFER,clues:Int=0,ledger:String=""){
                 }else{rub[i]=null;previous[i]=null;if(rub.all{it==null})progress=0f}
             }
             if(pinch&&!closed[i])grip(h)
-            if(!pinch&&other==i)other=-1
+            if(other==i&&(!pinch||(h.pin-(paper+rotation*supportContact)).length()>.20f))other=-1
             closed[i]=pinch
         }
-        val hand=hands.firstOrNull{it.side==owner}?:return
-        val p=hand.pin
-        if(!closed[owner]){
+        if(owner<0)return
+        val hand=hands.firstOrNull{it.side==owner}
+        if(hand==null||!closed[owner]){
             if(loose&&other>=0&&closed[other]){
                 val supporting=hands.firstOrNull{it.side==other}
                 if(supporting!=null){
@@ -538,12 +544,16 @@ internal class Desk(initial:Beat=Beat.OFFER,clues:Int=0,ledger:String=""){
                     if(owner==supporting.side){movePaper(supporting,false);return}
                 }
             }
+            // A still-tracked supporting pinch may preserve custody. A missing
+            // owner alone can never count as a deliberate release onto the star.
+            if(hand==null){drop();return}
             if(loose&&aligned)movePaper(hand,true)
-            val complete=if(beat.pool)progress>=.89f&&watchTravel(beat,p-start)>=.82f
+            val complete=if(beat.pool)progress>=.89f&&watchTravel(beat,hand.pin-start)>=.82f
                 else !loose&&beat!=Beat.TAKE&&progress>=.72f
             if(aligned||complete)advance() else drop()
             return
         }
+        val p=hand.pin
         val d=p-start
         progress=when(beat){
             Beat.OFFER->d.z/.34f

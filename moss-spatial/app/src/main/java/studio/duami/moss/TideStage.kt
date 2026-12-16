@@ -101,13 +101,13 @@ internal class TideStage(private val models:Map<String,Entity>,private val seeds
             val s=if(i==0)-1f else 1f
             val win=c.orchard==(i==1)
             val p=base+V(s*(.686f+travel*(if(win)-.59f else .29f)),.158f+.015f*sin(t*2.16f+i*2)+
-                travel*(if(win).045f else -1.24f),-.183f-travel*.016f)
+                travel*(if(win).045f else -1.24f),BOAT_Z-travel*.016f)
             val ship=obj(if(i==0)"laneBoat" else "treeBoat")
             ship.enabled=away<1f&&(win||travel<=.97f)
             ship.at(p+V(.32f*away,-.34f*away,-.61f*away),rz(.023f*sin(t*2+i)+if(win)0f else travel*.42f*s),
                 (if(win)1+.134f*travel else 1f)*(1f-.91f*away))
             lights[i].enabled=if(final)win&&!split else k==Beat.DROP&&i==(if(c.orchardPick)1 else 0)
-            lights[i].at(p+V(y=.146f,z=.29f),s=.59f+.071f*sin(t*3)+if(token.ready).31f else 0f,sy=1f,sz=.42f)
+            lights[i].at(p+V(y=.283f,z=BOW),s=.59f+.071f*sin(t*3)+if(token.ready).31f else 0f,sy=1f,sz=.42f)
             p
         }
         obj("schoolCargo").enabled=k==Beat.SCHOOL&&c.deed(3)
@@ -138,7 +138,7 @@ internal class TideStage(private val models:Map<String,Entity>,private val seeds
             shadow.at(V(pivot.x+.27f*h,.197f,pivot.z+.05f*h),s=.146f/(1+h),sy=1f,sz=.085f/(1+h))
         }
         if(k==Beat.COUNT){
-            val p=deckSpot(c.orchardPick)+V(y=-.124f*smooth(age/.235f))
+            val p=deckSpot(c.orchardPick)+V(y=-.145f*smooth(age/.235f))
             obj("pip").enabled=true;obj("pip").at(p)
         }
         if(final&&!split)for((i,e) in seeds.withIndex()){

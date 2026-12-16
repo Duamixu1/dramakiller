@@ -8,7 +8,10 @@ internal val stampAxis=V(.025f,.17f,-.985f)
 internal val seedAxis=V(.02f,.981f,-.192f)
 internal fun stampKnob(p:V,pressure:Float)=p+V(y=.035f-.009f*pressure)
 internal val seedHome=V(0f,.344f,.496f)
-internal fun deckSpot(fruit:Boolean)=V(if(fruit).686f else -.686f,.601f,-.183f)
+// The buildings and pear trees occupy the aft half. Aim over the clear bow.
+internal const val BOW=.255f
+internal const val BOAT_Z=-.183f
+internal fun deckSpot(fruit:Boolean)=V(if(fruit).686f else -.686f,.685f,BOAT_Z+BOW)
 internal fun pearGrip(i:Int)=V(if(i==0)-.358f else .358f,.634f,.261f)
 
 internal class TideHands{

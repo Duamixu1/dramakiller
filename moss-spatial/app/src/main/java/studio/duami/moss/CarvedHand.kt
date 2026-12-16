@@ -55,7 +55,7 @@ internal class CarvedHand(private val side:Int,part:(String)->Entity){
             Beat.OPEN,Beat.OFFER->.137f
             Beat.PEEL->.048f
             Beat.MOOR->if(desk.rope.ring==grip).058f else .071f
-            Beat.SIGHT->.154f;Beat.WAX,Beat.JOIN->.067f;Beat.STAMP,Beat.DROP->.147f;Beat.DIVIDE->.055f;else->.046f
+            Beat.SIGHT->.154f;Beat.WAX,Beat.JOIN->.067f;Beat.STAMP->.123f;Beat.DROP->.147f;Beat.DIVIDE->.055f;else->.046f
         }
         val center=if(grip!=null&&desk.beat==Beat.STAMP)stampKnob(grip,desk.token.pressure) else grip
         val edge=if(path==Beat.OPEN||path==Beat.PEEL){

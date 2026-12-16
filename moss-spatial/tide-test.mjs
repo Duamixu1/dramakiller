@@ -2,7 +2,7 @@
 import {createRequire} from 'node:module'
 import {writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {readyBeat} from './native-ready.mjs'
+import {readyBeat,angles} from './native-ready.mjs'
 import {execFileSync,spawn} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {setTimeout as wait} from 'node:timers/promises'
@@ -86,6 +86,7 @@ const line=async(k,ms,cmd='do')=>{
 }
 const physical=async(a,b)=>{
   send('do')
+  if(opt('angles'))await angles(a,send,see)
   await see('finished '+a+' -> '+b)
   await wait(490)
 }

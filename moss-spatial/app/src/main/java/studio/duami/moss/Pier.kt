@@ -203,9 +203,58 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
     var demo by mutableStateOf(false)
     var back by mutableStateOf(false)
     private var motion:Motion?=null
+    // Fixed-pose photography only in a Debug emulator rehearsal.
+    private var stopAt=0L
+    private var resumeBy=0L
+    private fun resetView(){
+        if(resumeBy!=0L){
+            root.at(centre,face)
+            overhead?.enabled=true
+        }
+        stopAt=0L;resumeBy=0L
+    }
+    private fun inspect(angle:String){
+        if(angle=="resume"){resetView();return}
+        if(resumeBy==0L)return
+        val orbit=when(angle){
+            "left"->ry(.61f)
+            "right"->ry(-.61f)
+            "above"->rx(.54f)
+            else->return
+        }
+        val pads=(0..1).mapNotNull{desk.heldPoint(it)}
+        val focus=if(pads.isEmpty())V(y=.45f) else pads.reduce(V::plus)*(1f/pads.size)
+        val pivot=incline*(pier+base*scale+tilt*focus*UNIT)
+        root.at(centre+face*(V(z=-.498f)-orbit*pivot),face*orbit)
+        overhead?.enabled=false
+        Log.i(TAG,"view=$angle")
+    }
     private var t=0f
     private var age=0f
     private var last=0L
+    // Debug counters are driven by SDK callbacks only. Keep positions, joint
+    // arrays, voice, seat notes and decisions out of this diagnostic channel.
+    private var handFrames=0L
+    private var headFrames=0L
+    private var validLeft=0L
+    private var validRight=0L
+    private var handTime=0L
+    private var headTime=0L
+    private var reportAt=0L
+    private var maxGap=0L
+    fun headFrame(){
+        if(relay==null)return
+        headFrames++
+        headTime=SystemClock.uptimeMillis()
+    }
+    private fun reportTracking(now:Long){
+        if(relay==null||now<reportAt)return
+        fun ageOf(stamp:Long)=if(stamp==0L)-1L else now-stamp
+        Log.i("MossHands","t=$now hand=$handFrames head=$headFrames left=$validLeft right=$validRight "+
+            "handAgeMs=${ageOf(handTime)} headAgeMs=${ageOf(headTime)} maxGapMs=$maxGap assist=$demo")
+        reportAt=now+2000
+        maxGap=0
+    }
     private var fold=desk.turn
     private var pull=desk.give
     private var peel=desk.peel
@@ -328,6 +377,7 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
         cancel()
     }
     fun cancel(){
+        resetView()
         desk.pause();motion=null;demo=false;last=0;measured.fill(null)
         hands.forEach{it.enabled=false}
     }
@@ -350,8 +400,22 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
         return h.copy(joints=measured[id])
     }
     fun track(samples:List<Hand>){
+        val now=SystemClock.uptimeMillis()
+        if(relay!=null){
+            handFrames++
+            if(handTime!=0L)maxGap=max(maxGap,now-handTime)
+            handTime=now
+            for(h in samples)if(h.side==0)validLeft++ else validRight++
+        }
         if(!ready||demo||!centered||reading)return
-        feed(samples)
+        val before=desk.owner
+        val busy=desk.holding
+        val action=key
+        feed(samples,now)
+        if(relay!=null&&(before!=desk.owner||busy!=desk.holding)){
+            val mask=samples.sumOf{1 shl it.side}
+            Log.i("MossHands","t=$now action=$action hands=$mask owner=$before->${desk.owner} holding=${desk.holding} advanced=${key!=action}")
+        }
     }
     private fun feed(samples:List<Hand>,stamp:Long=SystemClock.uptimeMillis()){
         last=stamp
@@ -397,6 +461,12 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
     }
     fun command(cmd:String){
         if(!ready)return
+        if(emu&&(wholeTrial||lastTrial)&&relay!=null&&cmd.startsWith("view:")){
+            val mode=cmd.substringAfter(':')
+            if(demo&&resumeBy==0L)stopAt=mode.toLongOrNull()?.coerceIn(1,6000)?:0L
+            else if(resumeBy!=0L)inspect(mode)
+            return
+        }
         if(cmd=="center"){center();return}
         if(cmd=="notes"&&!key.timed&&!demo&&!desk.holding){
             cancel();reading=!reading;return
@@ -561,8 +631,13 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
     }
     fun draw(dt:Float){
         if(!centered&&head!=null)center()
+        if(resumeBy!=0L){
+            if(SystemClock.uptimeMillis()<resumeBy)return
+            resetView()
+        }
         t+=dt;age+=dt
         val now=SystemClock.uptimeMillis()
+        reportTracking(now)
         desk.clock(now);sync()
         val path=motion
         if(path!=null){
@@ -570,10 +645,17 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
             // represent missing sensor samples in this local demonstration.
             val frame=path.next(dt)
             feed(frame,path.stamp)
+            if(stopAt!=0L&&path.stamp>=stopAt&&!path.finished){
+                resumeBy=now+15000
+                Log.i(TAG,"freeze="+path.key+" at="+path.stamp)
+            }
             if(path.finished){
                 cancel();Log.i(TAG,"finished "+path.key+" -> "+desk.beat)
             }
-        }else if(last!=0L&&now-last>180)cancel()
+        }else if(last!=0L&&now-last>180){
+            if(relay!=null&&desk.holding)Log.i("MossHands","t=$now action=$key cancel=timeout gapMs=${now-last}")
+            cancel()
+        }
         desk.tick(path?.stamp?:now,dt);sync()
         if(key.timed)age=max(0f,(SystemClock.uptimeMillis()-desk.rite.begin)*.001f)
         if(key==Beat.SHORE){

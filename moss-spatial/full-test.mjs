@@ -1,7 +1,7 @@
 // Isolated Debug rehearsal. No main-story progress should be written.
 import {writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {readyBeat} from './native-ready.mjs'
+import {readyBeat,angles} from './native-ready.mjs'
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {setTimeout as wait} from 'node:timers/promises'
@@ -62,6 +62,7 @@ const line=async(k,ms,cmd='do')=>{
 }
 const physical=async(a,b)=>{
   send('do')
+  if(opt('angles'))await angles(a,send,see)
   if(opt('hands')&&['JOIN','TOLL','STAMP','DROP','DIVIDE'].includes(a)){
     await wait(a==='JOIN'?2210:a==='TOLL'?1700:a==='DIVIDE'?2190:2740)
     snap(a)

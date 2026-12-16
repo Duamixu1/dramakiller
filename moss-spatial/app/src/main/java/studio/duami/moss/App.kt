@@ -119,6 +119,7 @@ private fun entry(scope:SpatialAppScope)=with(scope){
         onDispose{active=null;w.close();runCatching{hands?.stop()};runCatching{hmd?.stop()}}
     }
     LaunchedEffect(Unit){hmd?.dataFlow?.collect{
+        w.headFrame()
         val p=it.hmdPose
         w.head=p.position.v()
         val f=p.rotation.rotateVector(Vector3(0f,0f,-1f))
