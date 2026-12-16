@@ -67,6 +67,7 @@ try{
   await liao.getByRole('button',{name:'接受老街'}).waitFor({timeout:5000})
   await capture(liao,'counter')
   await press(liao,'接受老街');await check('CONFIDE')
+  await liao.locator('#book summary').click()
   await liao.getByText('小满私下许诺保老街。').waitFor({timeout:4500})
   for(const i of [0,2])assert.equal((await (await api(i,'view')).json()).private,undefined)
   await step('BLOW');await step('AGAIN');await step('MOTHER')
@@ -94,6 +95,7 @@ try{
   await step('RESULT')
   for(const p of pages){
     await p.getByText(expose?'砾生保果园，小满保果园。':'砾生保果园，小满保老街。',{exact:false}).waitFor({timeout:4500})
+    p.once('dialog',dialog=>dialog.accept())
     await press(p,'交回木偶')
     await p.getByRole('button',{name:'入席'}).waitFor({timeout:4500})
   }

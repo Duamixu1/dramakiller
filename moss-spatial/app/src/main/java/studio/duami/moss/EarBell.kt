@@ -7,7 +7,9 @@ internal val lampHome=V(-.907f,.638f,.24f)
 internal val rootFlower=V(-.19f,.895f,-.10f)
 internal val lampHook=V(.897f,.719f,-.174f)
 internal val stay=V(-.918f,.623f,.111f)
-internal fun ribbon(u:Float)=V(.447f-.894f*u,.727f+.051f*sin(u*HALF_TURN),.234f)
+// Centre of the red ring in pullTab.glb, distinct from its mounting point.
+internal val tabEye=V(0f,.063f,.071f)
+internal fun ribbon(u:Float)=V(.447f-.894f*u,.757f+.051f*sin(u*HALF_TURN),.194f)+tabEye
 internal val axle=V(0f,.426f,.11f)
 internal fun tassel(angle:Float)=axle+ry(angle)*V(z=.535f)
 

@@ -7,6 +7,13 @@ main{max-width:26rem;margin:8vh auto;padding:1.6rem}
 small,#status{font:15px/1.6 system-ui;color:#b3cbbc}
 h1{margin:.4em 0;font-size:44px;font-weight:500;letter-spacing:.08em}
 article{border-top:2px solid #b6a96f;min-height:10rem;padding:1.1em 0}
+details{padding:.65em .9em;background:#f5e5bc;color:#153b33;margin:1em 0;box-shadow:3px 4px #062e25}
+summary{cursor:pointer;font-weight:bold}
+details p{font-size:17px;border-top:1px dashed #907755;padding-top:.6em}
+#chapter{color:#ffce8c}
+#guide{font-size:16px;color:#d9d9b6}
+#line{margin-bottom:.9em}
+button{touch-action:manipulation}
 #memory,#line,#private{text-wrap:balance}
 #private{color:#ffd798}button{font:inherit;border:1px solid #dec89b;color:inherit;background:none;padding:.52em 1.1em;margin:0 .5em .75em 0;cursor:pointer}
 button:first-child{background:#a53316;border-color:#ef9e66;color:#fff5de;transform:rotate(-1deg)}
@@ -27,32 +34,48 @@ svg{float:right;width:94px;transform:rotate(9deg)}
 <main>
 <svg viewBox="0 0 100 102" aria-hidden="true"><path fill="#d3b772" d="M5 87L13 49 41 20 91 6 82 37 68 46 80 45 50 72Z"/><path stroke="#103932" stroke-width="3" fill="none" d="M3 90 77 21M49 47 50 23M33 62 65 56M21 74 22 55"/></svg>
 <small>群山的乳名　／　春祭案卷</small>
-<h1 id="name"></h1><p id="memory"></p>
-<article><div id="line"></div><p id="private"></p><div id="buttons"></div></article>
+<h1 id="name"></h1>
+<small id="chapter"></small><p id="guide"></p>
+<details id="book" hidden><summary>翻看我的私卷</summary><p id="memory"></p><div id="notes"></div><p id="private"></p></details>
+<article><div id="line" aria-live="polite"></div><div id="buttons"></div></article>
 <span id="status"></span><button id="exit" hidden>交回木偶</button>
 </main>
 <script type="module">
 const el=id=>document.getElementById(id)
+const code=location.hash.slice(1)
+const key='moss-device-'+code
+const device=sessionStorage.getItem(key)||Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join('')
+sessionStorage.setItem(key,device)
+const hide=()=>{el('book').open=false}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hide()})
+addEventListener('pagehide',hide)
 let seated=false,busy=false,prev='',queued
 async function call(op='view',turn=''){
   if(busy){if(op!=='view')queued=[op,turn];return}
   busy=true
   try{
-    const r=await fetch('/'+op,{method:'POST',headers:{Authorization:'Bearer '+location.hash.slice(1),'X-Turn':turn}})
-    if(!r.ok)throw Error(r.status===409?'这一拍已过，请核对桌上进度。':r.status===403?'请使用自己的席位链接。':'等小满入座后，再试一次。')
+    const r=await fetch('/'+op,{method:'POST',headers:{Authorization:'Bearer '+code,'X-Device':device,'X-Turn':turn},signal:AbortSignal.timeout(7000)})
+    if(r.status===403){seated=false;prev='';hide();el('book').hidden=true;el('buttons').replaceChildren();el('line').textContent='这张席签已失效或已被领取。请主持人重新发签。';el('exit').hidden=true;return}
+    if(!r.ok)throw Error(r.status===409?'这一拍已过，请核对桌上进度。':'等小满入座后自动重连。')
     const v=await r.json()
-    if(op==='on')seated=true
+    if(op==='on'||v.joined)seated=true
+    if(v.lobby)seated=false
     if(op==='off')seated=false
-    el('status').textContent=seated?'已入席 · 仅自己可见':'本机分席试演'
+    el('status').textContent=seated?'已入席 · 仅自己可见':'请独自查看席签'
     const sig=JSON.stringify([seated,v])
     if(prev===sig)return
     prev=sig
     el('name').textContent=v.name
-    el('memory').textContent=v.memory
-    el('line').textContent=seated?v.line:'入席后，轮到你时木偶会等你答复。'
+    el('book').hidden=!seated
+    el('chapter').textContent=seated?v.chapter:''
+    el('guide').textContent=seated?v.guide:''
+    el('memory').textContent=seated?v.memory:''
+    el('notes').replaceChildren(...(seated?v.notes:[]).map(s=>{const p=document.createElement('p');p.textContent=s;return p}))
+    el('line').textContent=seated?v.line:v.left?'已交回木偶。回来时请主持人重新发签。':'点入席后，先翻开私卷。只说你想告诉同桌的事。'
     el('private').textContent=seated?v.private||'':''
     el('exit').hidden=!seated
     el('buttons').replaceChildren()
+    if(v.left)return
     if(seated&&v.form){
       const btn=document.createElement('button')
       btn.textContent='确认封存';btn.disabled=true
@@ -78,10 +101,10 @@ async function call(op='view',turn=''){
       b.onclick=()=>call(!seated?'on':i?'no':'yes',v.turn)
       el('buttons').append(b)
     }
-  }catch(e){el('status').textContent=e.message}
+  }catch(e){el('status').textContent=e.name==='Error'?e.message:'暂时断开，正在重连。别重复投票。'}
   finally{busy=false;if(queued){const next=queued;queued=null;call(...next)}}
 }
-el('exit').onclick=()=>call('off')
+el('exit').onclick=()=>{if(confirm('交回木偶后它可能替你做决定。临时离开可以只锁屏。确认交回？'))call('off')}
 window.onhashchange=()=>location.reload()
 call()
 setInterval(()=>{if(seated||!prev)call()},1150)

@@ -5,7 +5,7 @@ import {ball,box,group,lengthwise,cord,bloom,leaf,ring,cut,texture,paperGrain,ra
 // pivot so the passage can change depth without translating the headset.
 export async function hollow(emit){
  const g=()=>new T.Group()
- const wall=g(),rib=g(),bed=g(),lamp=g(),bell=g(),tassel=g(),muff=g(),knot=g(),mail=g()
+ const wall=g(),rib=g(),bed=g(),hanger=g(),lamp=g(),bell=g(),tassel=g(),muff=g(),knot=g(),mail=g()
  const coal=0x0b2025,teal=0x144244,patina=0x376054,clay=0x8c4323,ginger=0xd88733
  const bark=[0x49291e,0x254039,0x4f3622,0x113132,0x814325]
  const line=(p,c,a,b,r)=>lengthwise(p,c,a,b,r,r,8)
@@ -90,29 +90,8 @@ export async function hollow(emit){
    }
  }
  await emit('buttress',[buttress])
- const face=g(),open=g(),lash=g()
- // A small piece of the sleeping sister is visible through the roots.
- ball(face,0x955e37,0,0,0,2.27,1.81,.67,15)
- for(const s of [-1,1]){
-   for(let j=0;j<6;j++){
-     const x=s*(1.55+j*.088)
-     cord(face,bark[j%5],[[x,-1.43,.36],[x+.12,.37,.49],[x*.79,1.11,.55],[x*.29,1.66,.231]],.211)
-   }
-   for(let j=0;j<3;j++)cord(face,red,[[s*(.81+j*.131),-.39,.593],[s*(.956+j*.123),-.15,.603]],.028)
-   const x=s*.751
-   cord(face,0x331c16,[[x-.374,.33,.644],[x,.46,.667],[x+.37,.34,.637]],.047)
-   cord(lash,ink,[[x-.298,.035,.642],[x,-.055,.685],[x+.29,.029,.642]],.031)
-   ball(open,cream,x,0,.65,.279,.212,.084,13)
-   ball(open,ink,x-.035*s,-.014,.72,.157,.19,.051,13)
-   ball(open,cream,x-.086,-.001,.77,.035)
-   for(let j=0;j<8;j++)bloom(face,s*(1.11+.494*rand()),1.35-j*.134,.76,.107+rand()*.09)
- }
- lengthwise(face,0xc6894e,[0,-.19,.609],[0,-.28,1.043],.19,.021,5)
- const smile=g()
- cord(smile,0x4a231c,[[-.241,.036,-.022],[0,0,0],[.23,.068,-.022]],.034)
- ball(smile,0x411e17,0,.011,.002,.186,.032,.024,10)
- await emit('smile',[smile])
- await emit('dream',[face]);await emit('awake',[open]);await emit('lashes',[lash])
+ const {sister}=await import('./sister.js')
+ await sister(emit)
  // Table cutout. Thin L-shaped veins carry light away from the moving lamp.
  box(bed,coal,0,.021,0,2.83,.162,1.63)
  for(let j=0;j<14;j++){
@@ -136,12 +115,18 @@ export async function hollow(emit){
      leaf(bed,patina,x,.22,z,.143,.049,-s*.86)
      if(j!==2)bloom(bed,x,.245,z,.058+.013*j)
    }
-   const x=s*.9,z=s<0?.24:-.174
-   line(bed,0x6f4128,[x+.192*s,.154,z],[x+.192*s,.791,z],.05)
-   line(bed,gold,[x+.19*s,.737,z],[x,.737,z],.028)
-   ball(bed,sand,x,.725,z,.041)
+   // Reach the lantern from behind. Leave the space over the yellow
+   // stay and the path of the player's left wrist completely clear.
+   const x=s<0?-.907:.897,z=s<0?.24:-.174,h=(s<0?.638:.719)-.067
+   const post=x+.297*s,back=z-.51
+   const mount=s<0?hanger:bed
+   line(mount,0x6f4128,[post,.154,back],[post,h+.153,back],.047)
+   line(mount,gold,[post,h+.094,back],[x,h+.094,z-.184],.025)
+   cord(mount,gold,[[x,h+.094,z-.184],[x,h,z-.086],[x,h,z+.018]],.02)
+   ball(mount,sand,x,h,z+.02,.027)
  }
  await emit('rootBed',[bed])
+ await emit('emptyHook',[hanger])
  const bud=g()
  cord(bud,patina,[[-.37,.18,-.18],[-.165,.29,-.166],[-.19,.464,-.116]],.038)
  for(const s of [-1,1])leaf(bud,patina,-.19+.102*s,.348,-.14,.321,.07,-s*1.12)

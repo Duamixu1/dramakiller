@@ -14,7 +14,7 @@ try{
    const path=new URL(r.request().url()).pathname.slice(1)
    if(!path)return r.fulfill({contentType:'text/html',body:'<script type="importmap">{"imports":{"three":"/three/build/three.module.js"}}</script>'})
    const file=path==='dock/merge.js'?'three/examples/jsm/utils/BufferGeometryUtils.js':path
-   const body=await readFile(['dock/woodcut.js','dock/pool.js','dock/altar.js','dock/ebb.js','dock/roots.js','dock/tide.js'].includes(file)?new URL(file.slice(5),import.meta.url):web+(file.startsWith('three/')?'node_modules/':'')+file)
+   const body=await readFile(['dock/woodcut.js','dock/costumes.js','dock/fittings.js','dock/pool.js','dock/altar.js','dock/ebb.js','dock/roots.js','dock/tide.js','dock/sister.js'].includes(file)?new URL(file.slice(5),import.meta.url):web+(file.startsWith('three/')?'node_modules/':'')+file)
    return r.fulfill({body,contentType:path.endsWith('woff2')?'font/woff2':'text/javascript'})
  })
  await p.exposeFunction('save',async(name,s)=>{
@@ -24,12 +24,25 @@ try{
    console.log(name,Math.ceil(data.length/1024)+' KiB')
  })
  await p.goto('http://localhost/')
- const pivots=await p.evaluate(async()=>{
+ await p.exposeFunction('sourceProp',async name=>{
+   if(!['shawl','boat','cradle'].includes(name))throw Error('Unknown prop')
+   return (await readFile(new URL('../art/props/'+name+'-mobile.glb',import.meta.url))).toString('base64')
+ })
+ const armsOnly=process.argv.includes('--witness-arms')
+ const fitOnly=process.argv.includes('--costumes')
+ const fittings=process.argv.includes('--fittings')
+ const sisterOnly=process.argv.includes('--sister')
+ const quayOnly=process.argv.includes('--quay')
+ const pearOnly=process.argv.includes('--pear')
+ const bedOnly=process.argv.includes('--root-bed')
+ const pivots=await p.evaluate(async ({armsOnly,fitOnly,fittings,sisterOnly,quayOnly,pearOnly,bedOnly})=>{
    const T=await import('three')
    const {GLTFExporter}=await import('/three/examples/jsm/exporters/GLTFExporter.js')
    const {mergeGeometries,mergeVertices}=await import('/dock/merge.js')
    const {harbour}=await import('/dock/coast.js')
    const {cast,performanceFor}=await import('/dock/cast.js')
+   const {costume,workingSleeve,pearSprig}=await import('/dock/costumes.js')
+   const {fitProp}=await import('/dock/fittings.js')
    const {createLedger}=await import('/dock/ledger.js')
    const {gouache,carver,tide,shadow,boughShadow}=await import('/dock/woodcut.js')
    const {ball,box,ring,pine,red,gold,bloom,leaf,cord,lengthwise}=await import('/dock/studio.js')
@@ -38,7 +51,12 @@ try{
    const finish=gouache()
    const O=new T.Vector3()
    async function emit(name,objects,origin=O){
+     // All three fitted heads use single-eye and single-brow meshes.
+     // Leave the PICO assets intact when rebuilding the stage and costumes.
+     if(/^(head|eyes|brows|mouth|white)[123]$/.test(name))return
      const result=new T.Group(),colored=[]
+     const prop={shawl:'shawl',skiff:'boat',cradle:'cradle'}[name]
+     if(prop)result.add(await fitProp(prop,await window.sourceProp(prop)))
      for(const node of objects){
        node.updateWorldMatrix(true,true)
        node.traverseVisible(o=>{
@@ -77,6 +95,24 @@ try{
      for(let j=0;j<bytes.length;j+=16384)raw+=String.fromCharCode(...bytes.subarray(j,j+16384))
      await window.save(name,btoa(raw))
    }
+   if(sisterOnly||quayOnly||pearOnly||bedOnly){
+     if(bedOnly){
+       const {hollow}=await import('/dock/roots.js')
+       await hollow((name,nodes)=>['rootBed','emptyHook'].includes(name)?emit(name,nodes):undefined)
+     }
+     if(sisterOnly){
+       const {sister}=await import('/dock/sister.js')
+       await sister(emit)
+     }
+     if(quayOnly||pearOnly){
+       const {lastBoats}=await import('/dock/tide.js')
+       await lastBoats((name,nodes)=>{
+         if((quayOnly&&name==='quay')||(pearOnly&&['pearL','pearR','nibbled'].includes(name)))return emit(name,nodes)
+       })
+     }
+     return
+   }
+   if(!armsOnly&&!fitOnly&&!fittings){
    const sea=new T.Scene()
    harbour(sea,{compact:true})
    const [island,pier,boat]=sea.children.filter(o=>o.isGroup)
@@ -114,21 +150,50 @@ try{
    const dome=new T.Mesh(new T.SphereGeometry(24,48,20),new T.MeshStandardMaterial({map:sea.background,side:T.BackSide}))
    bay.add(dome)
    await emit('water',[bay])
+   }
    const troupe=cast(new T.Scene())
    const beat={key:'stamp',actor:1,text:'小满，你什么时候按的？'}
    beat.score=performanceFor(beat)
    troupe.tick(0,{give:1,turn:1,pull:0,slide:0,join:0,peel:0},false,beat,2,.016)
    const pivots=[]
+   if(!armsOnly){
+     await emit('shawl',[])
+     await emit('sprig',[pearSprig()])
+   }
    for(const a of troupe.folk){
      const {head,root,mouth,id}=a
+     if(fittings){
+       if(id!==2)await emit('body'+id,[costume(a)])
+       continue
+     }
+     if(id===2||id===3){
+       // Strip the sampled gesture. The native forearm, palm and digits
+       // each rotate about their own joint, in that order.
+       a.pivot.rotation.set(0,0,0)
+       a.palm.rotation.set(0,0,0)
+       if(a.fingers.length!==4||a.palm.parent!==a.pivot)throw Error('wrist hierarchy changed')
+       const digit=a.fingers[1]
+       digit.rotation.set(0,0,0)
+       const world=o=>o.getWorldPosition(new T.Vector3())
+       await emit('arm'+id,[workingSleeve(id)])
+       await emit('palm'+id,a.palm.children.filter(c=>!a.fingers.includes(c)),world(a.palm))
+       await emit('finger'+id,[digit],world(digit))
+     }
+     if(armsOnly)continue
+     await emit('body'+id,[costume(a)])
+     if(id===1){
+       const elbow=a.pivot.getWorldPosition(new T.Vector3())
+       const sleeve=workingSleeve(id,a.palm.getWorldPosition(new T.Vector3()).sub(elbow).toArray())
+       sleeve.position.copy(elbow)
+       await emit('arm1',[sleeve,a.palm],elbow)
+     }
+     if(fitOnly)continue
      head.rotation.set(0,0,0);head.position.set(0,a.y,0)
      const eyes=a.eyes.map(e=>e.eye)
      const brows=a.eyes.map(e=>e.brow)
      for(const e of a.eyes){e.pupil.position.x=0;e.pupil.position.y=0;e.eye.scale.y=1;e.pupil.visible=true;e.lid.visible=false}
      const at=head.getWorldPosition(new T.Vector3())
      const elbow=a.pivot.getWorldPosition(new T.Vector3())
-     await emit('body'+id,root.children.filter(c=>c!==head&&c!==a.pivot))
-     await emit('arm'+id,[a.pivot],elbow)
      await emit('head'+id,head.children.filter(c=>!eyes.includes(c)&&!brows.includes(c)&&c!==mouth&&c!==a.plume),at)
      const eyeY=eyes[0].position.y
      const eyeOrigin=at.clone().add(new T.Vector3(0,eyeY,0))
@@ -140,6 +205,14 @@ try{
      pivots.push([...at.toArray(),eyeY,...mouth.getWorldPosition(new T.Vector3()).sub(at).toArray(),...elbow.toArray(),
        ...(a.plume?a.plume.getWorldPosition(new T.Vector3()).sub(at).toArray():[])])
    }
+   if(fittings){
+     const {skiffRig,boatRest}=await import('/dock/ebb.js')
+     await emit('skiff',[skiffRig()])
+     await emit('boatRest',[boatRest()])
+     await emit('cradle',[])
+     return
+   }
+   if(armsOnly||fitOnly)return
    const ledger=createLedger(new T.Scene(),{twoSidedTicket:true})
    ledger.tick({give:1,turn:1,pull:1,slide:1,join:0,peel:0,step:'fit',verified:'砾生',rub:0,progress:1,direct:true})
    const {book,stub,old}=ledger
@@ -199,6 +272,6 @@ try{
    const {lastBoats}=await import('/dock/tide.js')
    await lastBoats(emit)
    return pivots
- })
- await writeFile(dir+'pivots.txt',pivots.map(row=>row.join(' ')).join('\n'))
+ },{armsOnly,fitOnly,fittings,sisterOnly,quayOnly,pearOnly,bedOnly})
+ if(pivots)await writeFile(dir+'pivots.txt',pivots.map(row=>row.join(' ')).join('\n'))
 }finally{await browser.close()}

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>群山的乳名 · 四人试演</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#103932;background:#f7eed7;font:18px/1.6 'Songti SC',serif}
+main{max-width:1020px;margin:auto;padding:4vh 5%}header,section,footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{border-top:5px solid;padding-top:16px}small,button,select{font:600 15px/1.5 system-ui;color:#963512}h1,h2,p{margin:.28em 0}h1{font-size:clamp(34px,5vw,52px);font-weight:500;letter-spacing:.07em}
+h2{font-size:23px;font-weight:500}article{padding:20px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+figure{margin:0;text-align:center;padding:0 0 16px;border-bottom:2px solid}
+svg{width:85%;max-width:145px;display:block;margin:auto}
+aside{padding:18px 24px;background:#123e38;color:#ffefce;box-shadow:4px 5px #b34b21}
+aside small{color:#f6c381}button,select{font-weight:500;cursor:pointer;color:#f7eed7;border:0;background:#963512;padding:.6em 1em}
+button:disabled{background:#656c5f;cursor:default}button:hover{filter:brightness(1.15)}
+footer{margin:1.5em 0;font-size:15px}
+select{background:none;padding-left:0;color:#103932}
+dialog{max-width:94%;width:420px;color:inherit;background:#f7eed7;border:3px solid;text-align:center}
+dialog::backdrop{background:#0b211deb}dialog img{width:100%;max-width:310px}a{display:block;color:inherit;font-size:16px;margin-bottom:12px}summary{cursor:pointer}
+@media(max-width:620px){article{grid-template-columns:1fr 1fr}svg{max-width:104px}main{padding-top:12px}}
+</style>
+<main>
+<header><div><small>梨山渡口　／　四人试演</small><h1>群山的乳名</h1></div><b id="ready">正在找小满…</b></header>
+<section><p id="network">本机预演</p><div><select aria-label="本机地址" id="ips"></select><button id="toggle" disabled>开启手机入席</button></div></section>
+<article></article>
+<aside><small id="phase">开席前</small><h2 id="prompt">让小满打开「从头试演」，停在接册这一步。</h2></aside>
+<footer>只在可信的私人 Wi-Fi 上开启手机入席。每次单独给一人看席签，四人齐了再接册。<br>手机暂离请锁屏。换设备请重发席签，等原玩家回来再继续。</footer>
+<details><summary>开场白和主持节奏</summary><p>“山每年只答一个字。今年，春祭册上先有了小满的手印。你可以不说，也可以拿一件事换另一件事。先说说你最舍不得哪样东西。”</p>
+<p>小满读出公开线索，私卷、私约和票面留给自己。出现新的场景时，每个人都有机会追问一次。小满不用急着点下一步。</p>
+<p>互看、署名、两案、开价和私票分别封存。每次等所有人读完再继续。开票时请改口的人说说理由。无人必须公开自己的私卷。</p>
+<p>散场前各自写下，哪句话改变了你的一票？哪件事一直没有机会说？什么时候最想把决定交给木偶？</p></details>
+<p id="error" role="alert"></p>
+</main>
+<dialog><h2></h2><img alt="个人入席二维码"><p></p><a target="_blank" rel="noopener noreferrer">在本机打开这席</a><button>收起席签</button></dialog>
+<script>/*woodcuts*/</script>
+<script>
+const el=s=>document.querySelector(s)
+const modal=el('dialog')
+let prev='',current=0,ip='',busy=false
+const call=async op=>{
+ const r=await fetch('/'+op,{method:'POST',headers:{'X-Table':'host'}})
+ if(!r.ok)throw Error(r.status===409?'席签已被领取，请核对后重发。':'请确认小满已进入 0.8.2 调试版，且 ADB 已连接。')
+ return r.json()
+}
+async function invite(id,claimed){
+ if(claimed&&!confirm('重发后原设备将不能再查看这席。保留已经封存的决定，确认重发？'))return
+ try{
+ const v=await call((claimed?'renew/':'invite/')+id)
+ current=id
+ el('dialog h2').textContent=v.name+' · 仅本人扫码'
+ el('dialog img').src=v.qr
+ el('dialog p').textContent=ip?'扫码后点「入席」，保留此浏览器标签页。':'仅供本机预演。手机扫码前先开启手机入席。'
+ el('dialog img').hidden=!ip
+ el('dialog a').href=v.url
+ modal.showModal()
+ }catch(e){el('#error').textContent=e.message}
+}
+el('dialog button').onclick=()=>modal.close()
+modal.onclose=()=>{current=0;el('dialog img').removeAttribute('src');el('dialog a').removeAttribute('href')}
+function draw(s){
+ const count=s.seats.filter(x=>x.joined&&x.online&&x.claimed).length
+ el('#ready').textContent=count===3?'四席到齐':('已到席　'+(count+1)+' / 4')
+ el('#phase').textContent=s.chapter
+ el('#prompt').textContent=count===3?s.guide:'先等其余玩家就座。若有人锁屏，请让他回到原来的标签页。'
+ const stamp=JSON.stringify([s.seats,s.ip,s.addresses])
+ if(stamp===prev)return
+ prev=stamp
+ ip=s.ip||''
+ if(current&&s.seats[current-1].claimed)modal.close()
+ const ips=el('#ips')
+ if(ips.dataset.saved!==String(s.addresses)){
+  ips.replaceChildren(...s.addresses.map(a=>new Option(a,a)));ips.dataset.saved=String(s.addresses)
+ }
+ ips.hidden=!!ip
+ el('#network').textContent=ip?'手机入席已开启 · '+ip:'本机预演 · 手机尚未连接'
+ el('#toggle').textContent=ip?'关闭手机入口':'开启手机入席'
+ el('#toggle').disabled=!ip&&!s.addresses.length
+ const cast=[{id:0,name:'小满'},...s.seats].map(a=>{
+   const card=document.createElement('figure')
+   card.innerHTML=woodcut(a.id)+'<h2>'+a.name+'</h2><p></p>'
+   card.querySelector('p').textContent=!a.id?'PICO 主席':a.joined&&a.online?'已入席':a.claimed?(a.joined?'等待重连':'木偶代席'):'待领席签'
+   if(a.id){
+    const b=document.createElement('button')
+    b.textContent=a.claimed?'重发席签':'出示席签'
+    b.onclick=()=>invite(a.id,a.claimed);card.append(b)
+   }
+   return card
+ })
+ el('article').replaceChildren(...cast)
+}
+async function poll(){
+ if(busy)return
+ busy=true
+ try{draw(await call('status'));el('#error').textContent=''}
+ catch(e){modal.close();prev='';el('article').replaceChildren();el('#ready').textContent='等待入座';el('#phase').textContent='开席前';el('#prompt').textContent='让小满打开「从头试演」，停在接册这一步。';el('#error').textContent=e.message}
+ finally{busy=false}
+}
+el('#toggle').onclick=async()=>{
+ try{
+  if(ip&&!confirm('手机将失去连接，确定关闭？'))return
+  await call(ip?'stop':'lan/'+el('#ips').value)
+  await poll()
+ }catch(e){alert(e.message)}
+}
+poll();setInterval(poll,1400)
+</script></html>

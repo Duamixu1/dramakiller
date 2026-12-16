@@ -53,6 +53,11 @@ internal class Curl{
         sweep=low
     }
     fun angle(i:Int)=chord+sweep*(i.coerceAtMost(6)-3)/3.5f
+    fun edge(z:Float):V{
+        var p=V(.191f,.198f,z.coerceIn(.026f,.336f))
+        for(i in 0..6)p+=rz(angle(i))*V(.583f/8)
+        return p
+    }
 }
 // Progressive bend travels from the free corner to the glued edge.
 internal fun stripAngle(peel:Float,index:Int):Float{
@@ -298,8 +303,18 @@ internal class Desk(initial:Beat=Beat.OFFER,clues:Int=0,ledger:String=""){
     val holding get()=owner>=0||leaves.count>0||rope.busy||ear.busy||token.busy
     val loose get()=beat==Beat.READ||beat==Beat.FIT
     val joined get()=beat>=Beat.PEEL
-    fun heldPoint(side:Int)=if(beat.finale)token.pad(side) else if(beat.roots)ear.pad(side) else if(beat.bridge)rope.pad(side) else if(beat==Beat.JOIN)leaves.held(side)?.pad else if(owner!=side)null else if(loose||beat==Beat.TAKE)paper+rotation*contact
-        else watchPoint(beat,progress)
+    fun heldPoint(side:Int):V?=when{
+        beat.finale->token.pad(side)
+        beat.roots->ear.pad(side)
+        beat.bridge->rope.pad(side)
+        beat==Beat.JOIN->leaves.held(side)?.pad
+        owner!=side->null
+        loose||beat==Beat.TAKE->paper+rotation*contact
+        beat==Beat.PEEL->curl.edge(start.z)
+        beat==Beat.OPEN||beat==Beat.OFFER->V(0f,.179f,-.34f*(1-give))+
+            rz(turn*HALF_TURN)*V(start.x.coerceIn(.16f,1.177f),.082f,(start.z+if(beat==Beat.OFFER).34f else 0f).coerceIn(-.66f,.66f))
+        else->watchPoint(beat,progress)
+    }
     val give get()=if(beat==Beat.OFFER)progress else 1f
     val turn get()=if(beat>Beat.OPEN)1f else if(beat==Beat.OPEN)progress else 0f
     val peel get()=if(beat>Beat.PEEL)1f else if(beat==Beat.PEEL)progress else 0f
@@ -447,6 +462,7 @@ internal class Desk(initial:Beat=Beat.OFFER,clues:Int=0,ledger:String=""){
         }
         if(ok&&(!holding||loose)){
             other=owner;owner=h.side;start=p;lifted=false;aligned=false;settling=1f
+            if(beat==Beat.PEEL)curl.fit(V())
         }
     }
     private fun movePaper(h:Hand,releasing:Boolean){

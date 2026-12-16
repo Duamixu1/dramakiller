@@ -6,7 +6,7 @@ import kotlin.math.*
 internal class TideStage(private val models:Map<String,Entity>,private val seeds:List<Entity>,
     private val lights:List<Entity>,private val shadow:Entity,private val flecks:List<Entity>){
     companion object{
-        val props=setOf("docket","chop","waxmark","lagoon","spindrift","pip","laneBoat","treeBoat","schoolCargo","pearL","pearR","seedNest","cradle","lastLeaf")
+        val props=setOf("docket","chop","waxmark","lagoon","spindrift","pip","laneBoat","treeBoat","schoolCargo","pearL","pearR","nibbled","seedNest","cradle","lastLeaf")
     }
     private fun obj(n:String)=models.getValue(n)
     private fun smooth(v:Float):Float{val x=v.coerceIn(0f,1f);return x*x*(3-2*x)}
@@ -16,7 +16,15 @@ internal class TideStage(private val models:Map<String,Entity>,private val seeds
     private var pivot=chopHome
     private var destination=0f
     private var parting=0f
+    val reveal get()=smooth(parting)
     private val halves=Array(2){pearGrip(it)}
+    private var offered=Carving(pearGrip(1),Q())
+    fun pass(age:Float,hand:Carving,base:V,tilt:Q,ratio:Float){
+        val gift=passPear(age,offered,hand,base,tilt,ratio)
+        val fruit=obj(if(age<.934f)"pearR" else "nibbled")
+        fruit.enabled=true
+        fruit.at(gift.at,gift.q,gift.scale.x)
+    }
     fun draw(d:Desk,t:Float,age:Float,dt:Float){
         val k=d.beat
         if(k!=last){
@@ -30,7 +38,6 @@ internal class TideStage(private val models:Map<String,Entity>,private val seeds
             if(k==Beat.ISLAND||k==Beat.LANE){
                 destination=0f;parting=0f
                 for(i in 0..1)halves[i]=pearGrip(i)
-                for(n in listOf("dream","awake","smile"))obj(n).enabled=false
             }
             last=k
         }
@@ -106,7 +113,13 @@ internal class TideStage(private val models:Map<String,Entity>,private val seeds
         obj("schoolCargo").enabled=k==Beat.SCHOOL&&c.deed(3)
         obj("schoolCargo").at(V(.892f,.173f,-.41f+smooth(age/2)*.76f),ry(.15f))
         obj("cradle").enabled=k==Beat.WRIST
-        obj("cradle").at(V(.84f,.173f,.38f),rz(if(c.deed(0)).043f*sin(4.1f*t) else .125f))
+        if(k==Beat.WRIST){
+            val rock=if(c.deed(0)) .069f*sin(age*4.1f)*exp(-age*.48f) else .11f
+            val bed=V(.84f-.09f*rock,.166f+.01f*abs(rock),.38f)
+            obj("cradle").at(bed,rz(rock))
+            shadow.enabled=true
+            shadow.at(V(bed.x-.03f,.176f,bed.z),s=.48f,sy=1f,sz=.243f)
+        }
         if(k==Beat.LETTEREND&&c.deed(1)){
             obj("letters").enabled=true
             obj("letters").at(V(-.91f,.18f,-.47f+smooth(age/1.58f)*.87f),ry(.24f),1.47f)
@@ -134,16 +147,6 @@ internal class TideStage(private val models:Map<String,Entity>,private val seeds
             val p=ships[c.vote(i)]+V((i-1.5f)*.182f,.34f,.35f)
             e.at(seedHome+(p-seedHome)*a+V(y=.41f*sin(a*HALF_TURN)),s=.74f)
         }
-        if(split){
-            val face=V(1.29f,-1.43f+2.56f*away+.056f*sin(t),-5.86f)
-            val tilt=ry(-.14f)*rx(-.13f+.07f*away)*rz(.034f*sin(1.4f*t))
-            val scale=.79f
-            val voice=sisterVoice(k,age)
-            for(n in listOf("dream","awake","smile"))obj(n).enabled=true
-            obj("dream").at(face,tilt,scale)
-            obj("awake").at(face,tilt,scale,scale*(1f-.94f*abs(sin(.86f*t)).pow(218)),scale)
-            obj("smile").at(face+tilt*V(0f,-.616f-.036f*voice,.665f)*scale,tilt,scale,scale*(1+voice*1.72f),scale)
-        }
         if(split)for(i in 0..1){
             val s=if(i==0)-1f else 1f
             val rest=pearGrip(i)+V(s*.321f,.29f)*if(k==Beat.BITE)1f else 0f
@@ -152,14 +155,25 @@ internal class TideStage(private val models:Map<String,Entity>,private val seeds
         if(split)for(i in 0..1){
             val s=if(i==0)-1f else 1f
             val bite=if(k==Beat.BITE)smooth(age/1.44f)else 0f
+            if(k==Beat.BITE&&i==1)continue
             val half=obj(if(i==0)"pearL" else "pearR")
             half.enabled=true
             // Moving both hands together must not turn one cut face out.
             val open=smooth(((halves[1].x-halves[0].x)-.731f)/.59f)
             val q=rx(-.59f*open)*ry(s*1.16f*open)*rz(-s*.195f*open)
-            val ratio=if(i==1)1+.16f*bite else 1-.16f*bite
-            half.at(halves[i]+V(y=if(i==1).21f*bite else -.17f*bite)-q*V(s*.358f,.193f,.123f)*ratio,q,ratio)
-            lights[i].enabled=true;lights[i].at(V(halves[i].x,.193f,.146f),s=.41f)
+            val ratio=1-.16f*bite
+            val pos=halves[i]+V(y=-.17f*bite)-q*V(s*.358f,.193f,.123f)*ratio
+            if(i==1)offered=Carving(pos,q)
+            val rest=if(k==Beat.BITE)smooth((age-.36f)/.85f) else 0f
+            val seat=V(-.42f,.167f+.343f*ratio+.009f*sin(2*t),.186f)
+            val p=pos+(seat-pos)*rest
+            half.at(p,q.mix(ry(-.28f)*rz(1.57f+.042f*sin(2*t)),rest),ratio)
+            if(rest>0f){
+                shadow.enabled=true
+                shadow.at(V(p.x,.178f,p.z),s=.31f*rest,sy=1f,sz=.27f*rest)
+            }
+            lights[i].enabled=k==Beat.DIVIDE
+            lights[i].at(V(halves[i].x,.193f,.146f),s=.41f)
         }
     }
 }

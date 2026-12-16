@@ -91,7 +91,8 @@ export async function lastBoats(emit){
  for(const s of [-1,1]){
    const path=[]
    for(let j=0;j<16;j++){
-     const x=s*(1.23+.368*j),y=2.24+.024*(j-7)**2,z=-3.27+.34*j
+     // Leave a gap above the parting and pear branch when Xiaoban rises.
+     const x=s*(1.23+.368*j),y=2.24+.024*(j-7)**2+Math.max(0,3-j)*.18,z=-3.27+.34*j
      path.push([x,y,z])
      if(j%2===0){
        lengthwise(glade,teak,[x,y,z],[x,y-.261,z],.014)
@@ -109,27 +110,37 @@ export async function lastBoats(emit){
    }
  }
  await emit('quay',[glade])
- const cradle=g(),note=g()
- cord(cradle,red,[[-.29,.15,.12],[0,.091,.204],[.287,.144,.112]],.021)
- ball(cradle,sand,0,.11,0,.352,.125,.179,12)
- ball(cradle,cream,0,.173,0,.32,.112,.14)
- ball(cradle,0xd79c63,-.164,.287,0,.098,.085,.093)
- ball(cradle,ink,-.188,.303,-.014,.091,.082,.072)
- cord(cradle,teak,[[-.205,.289,.081],[-.181,.282,.093],[-.161,.292,.093]],.005)
- ball(cradle,red,.083,.255,0,.193,.099,.137)
- for(let j=0;j<4;j++)box(cradle,gold,.013+.044*j,.348,0,.014,.012,.105)
- await emit('cradle',[cradle])
+ const note=g()
+ await emit('cradle',[])
  leaf(note,jade,0,0,0,.65,.146,-.76)
  cord(note,sand,[[-.10,-.105,.014],[.13,.14,.02],[.32,.34,.019]],.012)
  bloom(note,.102,.118,.035,.062)
  await emit('lastLeaf',[note])
  // Each pear half is a separate carved shell, with a pale cut face and seeds.
- for(const s of [-1,1]){
+ for(const [s,bitten] of [[-1,false],[1,false],[1,true]]){
    const half=g(),profile=[[0,-.285],[.224,-.263],[.33,-.125],[.343,.014],[.275,.159],[.162,.284],[.117,.369],[0,.39]]
+   // Carve three uneven scallops into the edge under her teeth. The skin
+   // and cut surface share the same profile at the lip of the bite.
+   const dents=new Map([[.051,.071],[.083,.093],[.107,.071],[.137,.123],
+     [.159,.133],[.184,.092],[.204,.106],[.223,.081],[.245,.043]])
+   if(bitten)for(const y of dents.keys()){
+     const i=profile.findIndex(([r,h])=>h>=y)
+     const [a,u]=profile[i-1],[b,v]=profile[i]
+     if(v!==y)profile.splice(i,0,[a+(b-a)*(y-u)/(v-u),y])
+   }
    const points=profile.map(([r,y])=>new T.Vector2(r,y))
    const m=new T.Mesh(new T.LatheGeometry(points,14,0,Math.PI),new T.MeshStandardMaterial({color:amber}))
+   if(bitten){
+     const pos=m.geometry.attributes.position
+     for(let i=0;i<pos.count;i++){
+       const [r,y]=profile[i%profile.length]
+       const z=pos.getZ(i)
+       if(z<0&&r>0)pos.setZ(i,z+(dents.get(y)||0)*(-z/r)**4)
+     }
+     m.geometry.computeVertexNormals()
+   }
    m.rotation.y=s<0?Math.PI:0;half.add(m)
-   const shape=new T.Shape([...profile,...profile.slice().reverse().map(([x,y])=>[-x,y])].map(([x,y])=>new T.Vector2(x,y)))
+   const shape=new T.Shape([...profile,...profile.slice().reverse().map(([x,y])=>[-x+(bitten?dents.get(y)||0:0),y])].map(([x,y])=>new T.Vector2(x,y)))
    const flesh=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshStandardMaterial({color:cream}))
    flesh.rotation.y=-s*Math.PI/2;flesh.position.x=-.002*s;half.add(flesh)
    ball(half,teak,-s*.012,.051,.045,.023,.071,.028)
@@ -137,6 +148,6 @@ export async function lastBoats(emit){
    leaf(half,jade,.141*s,.449,0,.337,.096,-s*1.21)
    ring(half,red,s*.358,.193,.123,.069,.02).rotation.x=-.82
    cord(half,hot,[[s*.358,.193,.123],[s*.241,.03,.236],[s*.221,-.108,.237]],.016)
-   await emit(s<0?'pearL':'pearR',[half])
+   await emit(bitten?'nibbled':s<0?'pearL':'pearR',[half])
  }
 }

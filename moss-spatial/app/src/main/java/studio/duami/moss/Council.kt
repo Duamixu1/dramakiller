@@ -42,6 +42,7 @@ internal class Council(private val d:Desk, saved:String){
     private fun source(i:Int,echo:Boolean)=digits(slips[i])[if(echo)3 else 1]
     fun disclosed(i:Int,echo:Boolean)=traded(i)&&slips[i]>=0&&echo==(i==2)&&source(i,echo)==3-i
     private fun receipt(id:Int)=if(traded(id))privateNotes[id]+"。引"+sources[3-id+if(id==2)4 else 0]+"会公开私证" else "没有换成。原件各自收回"
+    fun note(k:Beat,id:Int)=if(k>=Beat.SIGN&&trades[id]>=0)receipt(id) else ""
     private fun revealed(echo:Boolean)=names.indices.filter{disclosed(it,echo)}.joinToString("。"){names[it]+"公开了私证，"+privateNotes[it]}
     private val keyPair get()=testimony[1]==0&&testimony[2]==0
     private val leafPair get()=testimony[1]==1&&testimony[2]==1

@@ -2,7 +2,8 @@
 import {view} from './table.mjs'
 import {writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
+import {readyBeat} from './native-ready.mjs'
+import {execFileSync,spawn} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {setTimeout as wait} from 'node:timers/promises'
 const serial=process.env.ANDROID_SERIAL,pkg='studio.duami.moss'
@@ -20,6 +21,8 @@ const book=name=>adb('shell','run-as',pkg,'sh','-c',"'cat shared_prefs/"+name+".
 const original=book('dry_print')
 const state=()=>Number(book('seated').match(/name="clues" value="(\d+)"/)[1])
 const opt=x=>process.argv.includes('--'+x)
+const record=opt('wake-clip')
+if(record)assert.ok(process.env.MOSS_LOG,'Set a local MOSS_LOG prefix for the recording')
 const links=opt('seats')?readFileSync(process.env.MOSS_SEATS,'utf8').trim().split('\n').map(s=>new URL(s.split(' ')[1])):[]
 async function seat(id,cmd,turn=''){
   const u=links[id-1]
@@ -65,6 +68,11 @@ const sleep=ms=>wait(ms*(quick?.18:1))
 const line=async(k,ms,cmd='do')=>{
   if(cmd)send(cmd)
   await see('beat='+k)
+  if(opt('shots')&&process.env.MOSS_LOG&&['LANTERN','HELLO','SONG','WHEN'].includes(k)){
+    await wait(760)
+    writeFileSync(process.env.MOSS_LOG+'-'+k+'.png',
+      execFileSync('adb',['-s',serial,'exec-out','screencap','-p'],{maxBuffer:12e6}))
+  }
   await sleep(ms)
 }
 const physical=async(a,b)=>{
@@ -75,7 +83,7 @@ const physical=async(a,b)=>{
 
 const seated=links.length>0
 try{
-  await see('ready native models=114 beat=CROSSING')
+  await see(readyBeat+'CROSSING')
   if(seated)for(const i of [1,2,3])await seat(i,'on')
   await sleep(5050)
   const before=state()
@@ -90,8 +98,19 @@ try{
   await answer(3,seated);await line(seated?'BRACED':'SOLO',seated?3550:5490,null)
   await line('UNWRAP',1670);await physical('UNWRAP','CALLNAME')
   if(opt('excerpt'))quick=false
-  await sleep(4620);await line('TOLL',1480);await physical('TOLL','RING')
+  await sleep(4620)
+  const clip='/sdcard/moss-'+process.pid+'-wake.mp4'
+  const capture=record&&spawn('adb',['-s',serial,'shell','screenrecord','--size','1440x1440','--bit-rate','12M','--time-limit','12',clip],{stdio:'inherit'})
+  const saved=record&&new Promise(resolve=>capture.once('exit',resolve))
+  if(record)quick=false
+  await line('TOLL',1480);await physical('TOLL','RING')
   await line('HELLO',3730,null)
+  if(record){
+    assert.equal(await saved,0)
+    adb('pull',clip,process.env.MOSS_LOG+'-wake.mp4')
+    adb('shell','rm',clip)
+    quick=opt('fast')
+  }
   await line('FIRST',3100)
   if(seated){
     await line('HOLDWORD',5450,'ask')

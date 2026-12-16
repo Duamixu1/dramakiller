@@ -1,5 +1,6 @@
 // Debug emulator only. Begin at RESULT. All three hand tasks use Motion input.
 import assert from 'node:assert/strict'
+import {readyBeat} from './native-ready.mjs'
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {setTimeout as wait} from 'node:timers/promises'
@@ -62,7 +63,7 @@ const physical=async(a,b)=>{
   await see('finished '+a+' -> '+b)
   await wait(490)
 }
-if(opt('launch'))await see('ready native models=114 beat='+from)
+if(opt('launch'))await see(readyBeat+from)
 else cursor=logs().length
 await wait(1560)
 const trust=flags&1024?'SCOLD':!(flags&48)?'FREE':!!(flags&32)===!!(flags&64)?'FAITH':'DISTANCE'

@@ -11,8 +11,10 @@ private val score=mapOf(
     // Granny offers the book; the ferryman checks whether she saw the thread.
     Beat.OFFER to listOf(
         listOf(C(0f,.29f,0f,.14f),C(.56f,.62f,.27f,-.2f,.42f),C(1.51f,.29f,.03f,.26f,.18f,-.10f,true)),
-        listOf(C(.22f,-.82f,.05f,.24f),C(.94f,.16f,.3f,.38f,.29f,.13f),C(2.6f,.08f,.09f)),
-        listOf(C(.37f,-.23f,.26f,-.2f),C(1.26f,-.91f,.01f,-.41f,.11f),C(2.28f,-.4f,.21f,blink=true))),
+        listOf(C(.22f,-.82f,.05f,.24f),C(.94f,.16f,.3f,.38f,.29f,.13f),
+            C(2.05f,.99f,-.105f,.48f,.06f,-.08f,true),C(3.45f,.84f,-.062f,.23f)),
+        listOf(C(.37f,-.23f,.26f,-.2f),C(1.26f,-.91f,.01f,-.41f,.11f),
+            C(2.28f,-1.04f,.085f,-.12f,blink=true),C(3.22f,-.56f,.18f))),
     Beat.OPEN to listOf(
         listOf(C(0f,.46f,.23f),C(1.02f,.31f,-.05f,.37f,.4f,-.12f)),
         listOf(C(.16f,-.64f,.02f),C(.98f,.09f,.35f,.53f,.35f,.16f)),
@@ -32,7 +34,7 @@ private val score=mapOf(
         listOf(C(.17f,-.34f,-.06f,.42f),C(.72f,.41f,.11f,-.65f,.41f,-.06f,true),C(2.14f,.26f,.32f,-.55f),C(4.25f,-.33f,.05f,.05f))),
     Beat.ASK to listOf(
         listOf(C(.15f,.37f,.25f,.12f,blink=true)),
-        listOf(C(.42f,-.73f,.06f,.1f,0f,-.16f)),
+        listOf(C(.42f,.92f,-.09f,.34f,0f,-.13f),C(2.12f,.27f,.21f,-.16f,blink=true)),
         listOf(C(0f,-.36f,.02f,-.38f),C(.77f,-.13f,.27f,.22f,.3f,-.12f,true),C(2.32f,-.42f,.06f,.27f,.1f))),
     Beat.FIT to listOf(
         listOf(C(0f,.98f,.02f,-.28f),C(.96f,.28f,.31f,.4f,.67f,.12f)),
@@ -92,8 +94,8 @@ private val score=mapOf(
         listOf(C(0f,-.19f,-.03f,-.68f,.55f),C(1.01f,-.87f,.01f,.46f,.82f,.15f),C(2.6f,-.3f,.01f,-.4f))),
     Beat.REBUT to listOf(
         listOf(C(0f,.85f,.02f,-.11f),C(1.12f,.23f,.24f,.27f)),
-        listOf(C(0f,.07f,-.06f,-.49f,.94f,.18f),C(.63f,-.13f,.06f,.34f,.24f,-.17f),C(1.51f,.11f,.04f,.25f,.46f)),
-        listOf(C(0f,-.97f,.01f,.46f,.38f),C(1.39f,-.12f,.22f,blink=true))),
+        listOf(C(0f,.87f,-.06f,-.49f,.72f,.13f),C(.81f,.18f,.24f,.34f,.24f,-.13f,true),C(1.51f,.11f,.04f,.25f,.46f)),
+        listOf(C(0f,-1.04f,-.025f,.46f,.38f),C(1.39f,-.12f,.22f,blink=true))),
     Beat.CLOCK to listOf(
         listOf(C(0f,.45f,.31f,.27f),C(1.73f,.86f,.02f)),
         listOf(C(.15f,.24f,.3f,.43f),C(1.2f,.83f,.06f,.34f,.33f)),
@@ -190,18 +192,38 @@ private fun leafScore():Map<Beat,List<List<C>>>{
         Beat.STAIRS to listOf(sew,left,listOf(C(0f,-.8f,.29f,.38f,.86f),C(2.5f,-.19f,.05f))),
         Beat.FAITH to aside(C(0f,.31f,.11f,.4f,.06f),C(.61f,.03f,-.1f,.63f,.95f,.18f),C(2.1f,.13f,.32f,.29f,.81f)),
         Beat.DISTANCE to aside(C(0f,.09f,.15f,.15f,.66f),C(.41f,-.73f,.26f,-.65f,-.34f,-.16f,true),C(2f,-.4f,.31f,-.46f,-.57f)),
-        Beat.SCOLD to listOf(left,listOf(C(0f,.64f,.09f,.71f,.32f),C(.39f,.02f,-.13f,-.79f,.98f,-.08f),C(1.73f,-.07f,.04f,-.49f,.27f,blink=true)),suspicion),
+        Beat.SCOLD to listOf(listOf(C(0f,.28f,.31f),C(.31f,.98f,-.13f,.67f,-.59f,.09f,true),C(1.57f,.36f,.05f,-.32f)),
+            listOf(C(0f,.64f,.09f,.71f,.32f),C(.39f,.02f,-.13f,-.79f,.98f,-.08f),C(1.73f,-.07f,.04f,-.49f,.27f,blink=true)),suspicion),
         Beat.FREE to watch,Beat.SEED to listOf(sew,listOf(C(0f,.07f,.32f,.61f,.91f),C(1.28f,.43f,.42f,.28f,.71f)),rope),
-        Beat.SILENT to listOf(sew,left,rope),Beat.CRADLE to listOf(sew,listen,rope),
-        Beat.FERRY to listOf(sew,listen,suspicion),Beat.HELP to listOf(sew,listen,listOf(C(0f,-.5f,.26f,.58f,.94f))),
-        Beat.ALONE to listOf(sew,left,rope),Beat.MOOR to watch,
+        Beat.SILENT to listOf(sew,listOf(C(0f,.19f,.05f,-.51f,-.49f),C(.76f,.89f,.35f,-.19f,-.33f,.11f,true)),rope),
+        // A tap, an echo, then he looks up to ask where she'll sleep tonight.
+        Beat.CRADLE to listOf(
+            listOf(C(.35f,.81f,.02f),C(2.61f,.37f,.31f,-.4f,-.41f,blink=true)),
+            listOf(C(.17f,.96f,-.07f,.31f),C(1.96f,.26f,.27f,-.16f,.08f,-.16f),
+                C(4.85f,.79f,-.04f,.33f,blink=true)),
+            listOf(C(0f,-.52f,.29f,-.24f,.08f,-.09f),C(1.42f,-.31f,.32f,.27f,.22f),
+                C(3.28f,-.67f,.21f,-.24f,-.15f,.06f,true),C(4.62f,-.28f,.01f,.52f,.17f,-.07f))),
+        Beat.FERRY to listOf(sew,listen,listOf(C(0f,-.29f,.02f,-.15f,.26f),
+            C(1.19f,-.63f,.27f,-.39f,.37f,blink=true),C(2.34f,-.41f,.23f,.35f,.6f),
+            C(3.24f,-.27f,.33f,-.26f,-.14f,-.09f))),
+        Beat.HELP to listOf(sew,listen,listOf(C(0f,-.5f,.26f,.58f,.94f),C(1.64f,-.32f,.05f,.25f,.55f))),
+        Beat.ALONE to listOf(sew,listOf(C(.16f,.96f,-.1f,.45f,.12f,-.09f),
+            C(1.44f,.64f,.28f,-.29f,blink=true),C(2.73f,.12f,.24f,-.18f)),
+            listOf(C(0f,-.27f,.34f,-.38f,-.1f,-.08f),C(1.21f,-.36f,.03f,.24f,.23f,blink=true),
+                C(2.44f,-.62f,.25f,-.2f,.12f),C(3.87f,-.31f,.06f,.34f,-.05f,-.12f))),
+        Beat.MOOR to watch,
         Beat.EBB to listOf(withhold,listOf(C(0f,.04f,.31f),C(2f,.31f,.41f,.87f,.42f,.13f,true)),suspicion),
         Beat.SISTER to listOf(withhold,left,rope),Beat.GRANNY to listOf(withhold,left,suspicion),
-        Beat.TOLD to listOf(sew,listen,rope),Beat.DENY to listOf(withhold,left,suspicion),
+        Beat.TOLD to listOf(listOf(C(0f,.26f,.24f,-.43f,-.42f),C(.97f,.43f,-.02f,.39f,.42f,.08f,true),
+            C(2.86f,.58f,.22f,-.45f,-.17f)),left,suspicion),Beat.DENY to listOf(withhold,left,suspicion),
         Beat.FELT to listOf(withhold,left,rope),Beat.PULSE to watch,Beat.EAR to listOf(sew,listen,rope),
         Beat.CROSSING to watch)+rootScore()+tideScore()
 }
 private fun tideScore():Map<Beat,List<List<C>>> = Beat.entries.filter{it.finale}.associateWith{k->
+    if(k==Beat.BITE)return@associateWith listOf(
+        listOf(C(0f,.46f,.22f),C(.48f,.79f,-.19f,.39f,.23f),C(1.44f,.6f,.07f,.16f,.12f,-.09f,true)),
+        listOf(C(0f,.3f,.29f),C(.18f,.82f,-.16f,.73f,.54f,.19f),C(1.05f,.75f,.05f,.22f,-.12f,-.16f,true),C(2.29f,.04f,.08f,.57f)),
+        listOf(C(0f,-.46f,.31f),C(.71f,-.85f,-.14f,.52f,.13f),C(1.71f,-.56f,.23f,-.16f,.44f,.05f,true)))
     (1..3).map{id->
         val home=listOf(0f,.29f,.02f,-.35f)[id]
         val other=when(k){
@@ -235,14 +257,35 @@ private fun rootScore():Map<Beat,List<List<C>>>{
         listOf(C(0f,.11f,.32f),C(.22f,-.67f,-.27f,.95f,.86f,.19f),C(1.35f,-.23f,-.47f,.39f,.62f,-.21f,true)),
         listOf(C(0f,-.36f,.24f,.32f,.52f),C(.63f,-.12f,.39f,-.49f,-.22f),C(1.37f,-.86f,-.36f,.82f,.15f,-.09f,true)))
     val lamp=listOf(hem,flame,child)
+    // The sound comes from the bell in front. The reply comes from the
+    // mountain behind them, then each checks a different person.
+    val ringing=listOf(
+        listOf(C(0f,.35f,.36f,-.32f,-.27f),C(.48f,.18f,.28f,-.45f,-.71f,.09f,true),
+            C(1.48f,.86f,-.23f,.92f,-.81f,.13f),C(2.69f,.71f,-.13f,.48f,-.64f)),
+        listOf(C(0f,.08f,.27f),C(.25f,.34f,.15f,.85f,-.6f,-.13f),
+            C(.83f,.98f,-.29f,.97f,.71f,.18f),C(1.96f,.82f,-.08f,.43f,.37f,-.13f,true)),
+        listOf(C(0f,-.37f,.27f),C(.74f,-.16f,.35f,-.51f,-.38f),
+            C(1.87f,-.91f,-.26f,.75f,.24f,-.08f,true),C(2.82f,-.78f,-.11f,.44f,.4f)))
+    val reply=listOf(
+        listOf(C(0f,.71f,-.13f,.48f,-.64f),C(.56f,.34f,.19f,-.11f,-.37f,-.12f,true),
+            C(1.53f,.22f,-.03f,.54f,.71f,.11f),C(2.68f,.73f,-.16f,.32f,.19f)),
+        listOf(C(0f,.82f,-.08f,.43f,.37f,-.13f),C(.24f,.04f,.12f,.81f,.83f,.2f),
+            C(1.11f,.11f,-.08f,.34f,.4f,-.17f,true),C(1.89f,.92f,-.22f,.53f,.12f,.14f)),
+        listOf(C(0f,-.78f,-.11f,.44f,.4f),C(.81f,-.53f,.38f,-.23f,-.18f,.06f,true),
+            C(1.49f,-.58f,.16f,.05f,.42f),C(2.28f,-.83f,-.17f,.37f,.12f,-.07f)))
     val hush=listOf(hem,ask,child)
+    val checkGranny=listOf(C(0f,.89f,-.09f,.29f),C(.84f,-.89f,.09f,.54f,.28f,-.11f,true),C(2.51f,-.47f,.21f,-.38f))
     return mapOf(Beat.DESCEND to lamp,Beat.LANTERN to lamp,Beat.LEAFASK to hush,Beat.OATH to hush,
         Beat.FOLDED to listOf(hem,shrink,child),Beat.INKMAIL to lamp,Beat.LETTERS to listOf(offer,flame,child),
         Beat.HIDDEN to listOf(hem,shrink,child),Beat.BRACE to lamp,Beat.BRACED to listOf(hem,flame,hold),
         Beat.SOLO to lamp,Beat.UNWRAP to lamp,Beat.CALLNAME to listOf(hem,ask,hold),Beat.TOLL to lamp,
-        Beat.RING to lift,Beat.HELLO to lift,Beat.FIRST to hush,Beat.HOLDWORD to listOf(hem,shrink,child),
-        Beat.SONG to listOf(lift[0],ask,lift[2]),Beat.MAIL to listOf(offer,lift[1],lift[2]),
-        Beat.MISSING to listOf(hem,lift[1],lift[2]),Beat.GIRL to listOf(lift[0],lift[1],hold),
+        Beat.RING to ringing,Beat.HELLO to reply,Beat.FIRST to hush,Beat.HOLDWORD to listOf(hem,shrink,child),
+        Beat.SONG to listOf(reply[0],listOf(C(0f,.13f,.08f,.28f),C(.18f,1.01f,-.18f,.83f,.67f,.1f),
+            C(2.16f,.79f,.05f,.39f,.33f,-.09f,true),C(3.34f,.12f,.26f,.14f,-.14f)),reply[2]),
+        Beat.MAIL to listOf(offer,checkGranny,reply[2]),
+        Beat.MISSING to listOf(hem,checkGranny,reply[2]),Beat.GIRL to listOf(reply[0],reply[1],
+            listOf(C(0f,-.67f,.08f),C(.43f,-.96f,-.23f,.68f,.26f,-.08f),C(2.13f,-.19f,.38f,-.27f,-.43f,.06f,true),
+                C(3.64f,-.87f,-.15f,.46f,.54f))),
         Beat.DISMAY to listOf(hem,shrink,child),Beat.WHEN to lift,Beat.WISH to lamp)
 }
 private fun syllables(beat:Beat):List<Float>{
@@ -268,7 +311,7 @@ internal class Acting(private val id:Int){
     var pitch=.08f;var cant=0f;var arm=0f;var lift=0f
     var gaze=0f;var down=0f;var lid=1f;var speech=0f;var breath=0f
     private var glance=yaw
-    fun tick(beat:Beat,age:Float,t:Float,dt:Float,publicTicket:V?,side:Int=1,d:Desk?=null){
+    fun tick(beat:Beat,age:Float,t:Float,dt:Float,publicTicket:V?,side:Int=1,d:Desk?=null,recorded:Float?=null){
         val track=score.getValue(beat)[id-1]
         val cue=track.lastOrNull{it.at<=age}
         if(cue==null){speech*=exp(-25f*dt);lid=1f;return}
@@ -279,10 +322,15 @@ internal class Acting(private val id:Int){
         val wordTime=if(syllable>=0)age-at[syllable] else -1f
         val voice=if(beat.actor==id)pulse(wordTime,.127f) else 0f
         val volume=if(beat in Beat.INVITE..Beat.CONFIDE).59f else 1f
-        speech+=(voice*volume*(if(syllable%3==0)1f else .76f)-speech)*(1-exp(-30f*dt))
-        val settle=(1f-(age-at.last()-.51f)*.72f).coerceIn(0f,1f)
+        val opening=if(beat.actor!=id)0f else volume*(recorded?: (voice*(if(syllable%3==0)1f else .76f)))
+        speech+=(opening-speech)*(1-exp(-30f*dt))
+        val settle=if(beat==Beat.RING)1f else (1f-(age-at.last()-.51f)*.72f).coerceIn(0f,1f)
         val palm=beat==Beat.CUT&&when(id){1->age<.55f;2->age<.63f;else->age<2.42f}
         val glanceAt=when{
+            id==3&&beat==Beat.CRADLE&&age<3.63f->.025f
+            id==3&&beat==Beat.FERRY&&age>1.13f->.025f
+            id==3&&beat==Beat.ALONE&&age !in 1.12f..2.56f->-.058f
+            id==3&&beat==Beat.MOOR&&publicTicket==null&&d?.helper==false->-.058f
             palm->cue.yaw+(if(side==1).174f else -.174f)
             publicTicket!=null->when(id){1->.44f;2->.12f;else->-.52f}+publicTicket.x*.34f
             else->cue.yaw
@@ -335,10 +383,9 @@ internal class Acting(private val id:Int){
                 if(beat<=Beat.DEBTS)yaw+=(turn-yaw)*f
                 if(recoil){lift-=.57f*f;pitch+=.18f*f;arm+=(-.8f-arm)*f}
                 else if(c.deed(id)){lift+=.22f*f;arm+=(.72f-arm)*f}
-                if(beat>=Beat.DIVIDE){
+                if(beat==Beat.DIVIDE&&publicTicket==null){
                     val look=pulse(age-.15f*id,2.65f)
                     yaw+=(.48f-.18f*id-yaw)*look*f
-                    if(beat==Beat.BITE){lift+=.51f*f;pitch-=.21f*f}
                 }
             }else if(beat in Beat.SEALED..Beat.VOICES&&c.signed(id))arm+=(.56f-arm)*f
         }
@@ -348,9 +395,14 @@ internal class Acting(private val id:Int){
                 cant-=.142f*f;lift-=.55f*f;arm+=(-.2f-arm)*f
             }
             if(id==3&&beat in Beat.BRACED..Beat.TOLL)arm+=((if(d.braced).96f else -.55f)-arm)*f
-            if(beat==Beat.RING){
-                val twitch=pulse(age-listOf(.28f,.13f,.51f)[id-1],.33f)
-                lid*=1-.94f*twitch;pitch-=.24f*twitch*f
+            if(beat==Beat.RING&&id!=1){
+                val twitch=pulse(age-if(id==2).24f else .73f,.23f)
+                lid*=1-.94f*twitch;pitch-=.16f*twitch*f
+            }
+            if(beat==Beat.HELLO&&id==1&&!d.letters){
+                val avoid=pulse(age-.41f,2.38f)
+                pitch+=(.49f-pitch)*avoid*f
+                lift+=(-.82f-lift)*avoid*f
             }
         }
         if(beat.bridge&&d!=null){

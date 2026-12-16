@@ -10,8 +10,8 @@ internal class RootStage(
     private val passage:List<Entity>
 ){
     companion object{
-        val props=setOf("rootBed","bud","lantern","earBell","nameplate","wool","pullTab","tongue","stay","letters")
-        val scenery=setOf("dream","awake","lashes","vault","smile")
+        val props=setOf("rootBed","emptyHook","bud","lantern","earBell","nameplate","wool","pullTab","tongue","stay","letters")
+        val scenery=setOf("vault")
     }
     private fun obj(name:String)=models.getValue(name)
     private fun ease(f:Float):Float{val x=f.coerceIn(0f,1f);return x*x*(3-2*x)}
@@ -21,6 +21,8 @@ internal class RootStage(
     private var turn=0f
     private var seedTime=0f
     private var woke=0f
+    var sisterVisible=false;private set
+    val awake get()=ease((woke-1.06f)/1.47f)
     private var cameFromBridge=false
     fun draw(d:Desk,t:Float,age:Float,dt:Float){
         val k=d.beat
@@ -37,6 +39,7 @@ internal class RootStage(
             }
             last=k
         }
+        sisterVisible=false
         if(!k.roots&&k!=Beat.SHORE)return
         val entry=when(k){Beat.DESCEND->age;Beat.SHORE->max(0f,6.1f-1.37f*age);else->6.1f}
         val travel=ease(entry/5.94f)
@@ -62,23 +65,7 @@ internal class RootStage(
             e.at(V(.57f*(1-f)*sin(i*2f),-.38f*(1-f),-6.3f+5.74f*f-i*2.44f),rz(a*(2-f)),.64f+.39f*f+.031f*i)
         }
         if(k==Beat.RING||k>=Beat.HELLO)woke+=dt
-        val open=ease((woke-1.06f)/1.47f)
-        val face=V(1.31f+.064f*sin(t*.65f),1.07f+.103f*open+.042f*sin(t*1.58f),-6.76f+.83f*open)
-        val voice=sisterVoice(k,age)
-        val glance=when(k){Beat.MAIL,Beat.MISSING->-.174f;Beat.GIRL->.16f;Beat.SONG->-.09f;else->0f}
-        val head=ry(-.074f+.041f*sin(t*.71f)+glance*ease(age/.78f)*(1-ease((age-2.3f)/1.23f)))*
-            rx(-.11f+.062f*open+.024f*voice)*rz(-.067f+.047f*open)
-        val scale=.76f+.114f*open
-        obj("smile").enabled=deep
-        obj("smile").at(face+head*V(0f,-.616f-.036f*voice,.665f)*scale,
-            head,scale,scale*(1+voice*1.72f),scale)
-        for(n in listOf("dream","lashes","awake")){
-            val e=obj(n)
-            e.enabled=deep&&n!= "awake"||deep&&open>.04f
-            if(n=="lashes")e.enabled=deep&&open<.24f
-            val blink=if(open>.98f)max(.046f,1-abs(sin(t*.79f)).pow(268)) else 1f
-            e.at(face,head,scale,if(n=="awake")scale*max(.036f,open)*blink else scale,scale)
-        }
+        sisterVisible=deep
         for((i,e) in fire.withIndex()){
             e.enabled=fade>.01f
             val x=sin(i*2.47f+.31f*t)*3.24f
@@ -94,6 +81,11 @@ internal class RootStage(
         obj("bud").enabled=flower&&fade>.01f
         val revealing=if(k==Beat.SHORE)fade else if(k==Beat.LEAFASK&&cameFromBridge)ease(age/.98f) else if(flower)0f else 1f
         val submerged=V(y=-1.18f*(1-revealing))
+        // Retract the vacant left lamp post as the bell rises. It otherwise
+        // crosses the same finger path and reads as a second yellow stay.
+        val withdraw=if(flower)0f else if(k==Beat.LEAFASK&&cameFromBridge)ease(age/.64f) else 1f
+        obj("emptyHook").enabled=fade>.001f&&withdraw<1f
+        obj("emptyHook").at(sink-V(y=.76f*withdraw))
         val glow=if(hand.trail||k>Beat.LANTERN)1f else 0f
         if(glow>0f)seedTime+=dt else seedTime=0f
         val thrum=if(k in Beat.LANTERN..Beat.TOLL){
@@ -142,7 +134,7 @@ internal class RootStage(
         obj("wool").enabled=fold<.992f
         obj("pullTab").enabled=fold<.992f
         obj("wool").at(submerged+V(-.49f*fold,.764f,.217f),s=max(.014f,1-fold),sy=1f+fold,sz=1f)
-        obj("pullTab").at(submerged+ribbon(fold)+V(y=.03f,z=-.04f))
+        obj("pullTab").at(submerged+ribbon(fold)-tabEye)
         val knot=if(d.braced)stay-V(y=.212f) else hand.post
         obj("stay").at(submerged+knot)
         turn=when{

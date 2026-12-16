@@ -1,6 +1,7 @@
 // Isolated Debug rehearsal. No main-story progress should be written.
 import {writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {readyBeat} from './native-ready.mjs'
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {setTimeout as wait} from 'node:timers/promises'
@@ -50,6 +51,13 @@ const sleep=ms=>wait(ms*(quick?.18:1))
 const line=async(k,ms,cmd='do')=>{
   if(cmd)send(cmd)
   await see('beat='+k)
+  if(opt('acting')&&['HELLO','HIDE','DIVIDE','DENY','TOLD','SISTER','GIRL','SONG','ASK','TRUST','QUESTION','REBUT','SILENT'].includes(k)){
+    await wait(k==='DIVIDE'?5350:k==='HELLO'?2960:2030)
+  }
+  if(opt('acting')&&['INVITE','BROKE','SCOLD','FAITH','CRADLE','ALONE','HELP'].includes(k)){
+    await wait(k==='CRADLE'?2220:1650)
+    snap(k)
+  }
   await sleep(ms)
 }
 const physical=async(a,b)=>{
@@ -63,8 +71,10 @@ const physical=async(a,b)=>{
 }
 
 
-const guests=links.length>0
+const phones=opt('phones')?await import('./phone-test.mjs'):null
+const guests=links.length>0||!!phones
 async function reply(i,yes){
+  if(phones)return phones.answer(i,yes)
   if(!guests)return
   for(let n=0;n<20;n++){
     const f=await seat(i,'view')
@@ -74,6 +84,7 @@ async function reply(i,yes){
   throw Error('No reply '+i)
 }
 async function fill(values){
+  if(phones)return phones.seal(values)
   if(!guests)return
   for(const [j,n] of values.entries()){
     const id=j+1
@@ -99,8 +110,11 @@ const auto=k=>line(k,1700,null)
 const pick=(k,n)=>step(k,'pick:'+n)
 const respond=async(i,yes,k)=>{await reply(i,yes);await line(k,1800,guests?null:'do')}
 try{
-  await see('ready native models=114 beat=OFFER')
-  if(guests)for(const i of [1,2,3])await seat(i,'on')
+  await see(readyBeat+'OFFER')
+  if(phones){
+    await phones.join()
+    send('notes');await wait(700);snap('xiaoman');send('notes')
+  }else if(guests)for(const i of [1,2,3])await seat(i,'on')
   await wait(1050)
   for(const [a,b] of [['OFFER','OPEN'],['OPEN','INK'],['INK','TAKE'],['TAKE','READ']])await physical(a,b)
   snap('read')
@@ -144,6 +158,7 @@ try{
   if(opt('hands')){await wait(2040);snap('shore')}
   await auto('SWAP');await pick('COVER',opt('keep')?1:0)
   await fill([1,1,1]);await step('SIGN');snap('sign')
+  if(phones)await phones.receipts()
   await pick('DEPOSE',opt('hide')?2:0);await fill([0,0,1])
   await step('SIGNED');await step('PAGEWHO')
   await pick('PAGEWHY',3);await pick('ECHOWHO',opt('cite')?2:0);await pick('ECHOWHY',1);await pick('STAMP',1)
@@ -186,5 +201,8 @@ try{
   console.log('OK',serial,pid)
 }finally{
   if(process.env.MOSS_LOG)writeFileSync(process.env.MOSS_LOG,logs())
-  if(guests)for(const i of [1,2,3])await seat(i,'off')
+  if(phones)await phones.close()
+  else if(guests)for(const i of [1,2,3])await seat(i,'off')
 }
+// Chrome can leave a transport handle open on macOS after the final transcript is flushed.
+if(phones)process.exit(0)

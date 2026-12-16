@@ -2,7 +2,8 @@
 import {createRequire} from 'node:module'
 import {writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
+import {readyBeat} from './native-ready.mjs'
+import {execFileSync,spawn} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {setTimeout as wait} from 'node:timers/promises'
 const serial=process.env.ANDROID_SERIAL,pkg='studio.duami.moss'
@@ -76,6 +77,11 @@ const sleep=ms=>wait(ms*(quick?.18:1))
 const line=async(k,ms,cmd='do')=>{
   if(cmd)send(cmd)
   await see('beat='+k)
+  if(k==='WRIST'&&opt('shots')&&process.env.MOSS_LOG){
+    await wait(720)
+    writeFileSync(process.env.MOSS_LOG+'-WRIST.png',
+      execFileSync('adb',['-s',serial,'exec-out','screencap','-p'],{maxBuffer:12e6}))
+  }
   await sleep(ms)
 }
 const physical=async(a,b)=>{
@@ -86,7 +92,7 @@ const physical=async(a,b)=>{
 
 const seated=links.length>0
 try{
-  await see('ready native models=114 beat=WISH')
+  await see(readyBeat+'WISH')
   if(seated){
     const {chromium}=createRequire(new URL('../群山的乳名-web/package.json',import.meta.url))('playwright')
     browser=await chromium.launch({channel:'chrome'})
@@ -137,9 +143,24 @@ try{
   assert.match(book('seated'),seated?/老街 3　果园 1/:/老街 1　果园 3/)
   if(seated)assert.match((await seat(2,'view')).line,/落空/)
   for(const k of ['WRIST','LETTEREND','SONGEND','SCHOOL'])await line(k,5430)
-  await line('DIVIDE',2120)
+  const record=opt('bite-clip')
+  const clip='/sdcard/moss-'+process.pid+'-bite.mp4'
+  if(record){
+    assert.ok(process.env.MOSS_LOG)
+    quick=false
+  }
+  const capture=record&&spawn('adb',['-s',serial,'shell','screenrecord','--size','1440x1440','--bit-rate','12M','--time-limit','14',clip],{stdio:'inherit'})
+  const saved=record&&new Promise(resolve=>capture.once('exit',resolve))
+  await line('DIVIDE',record?5680:2120)
   await physical('DIVIDE','BITE')
   await sleep(3470)
+  if(record){
+    assert.equal(await saved,0)
+    adb('pull',clip,process.env.MOSS_LOG+'-bite.mp4')
+    adb('shell','rm',clip)
+  }
+  if(opt('shots')&&process.env.MOSS_LOG)writeFileSync(process.env.MOSS_LOG+'-BITE.png',
+    execFileSync('adb',['-s',serial,'exec-out','screencap','-p'],{maxBuffer:12e6}))
   assert.equal(book('dry_print'),original)
   assert.doesNotMatch(logs(),/FATAL EXCEPTION|load failed|stream=0\b/)
   console.log('OK',serial,pid)

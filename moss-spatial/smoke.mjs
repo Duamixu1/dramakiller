@@ -3,6 +3,7 @@
 import {execFileSync} from 'node:child_process'
 import {setTimeout as wait} from 'node:timers/promises'
 import assert from 'node:assert/strict'
+import {readyBeat} from './native-ready.mjs'
 const serial=process.env.ANDROID_SERIAL
 assert.match(serial||'',/^emulator-\d+$/)
 const adb=(...a)=>execFileSync('adb',['-s',serial,...a],{encoding:'utf8'}).trim()
@@ -31,7 +32,7 @@ async function expect(s){
 send('start')
 const ritual=process.argv.includes('--ritual')
 const leaf=process.argv.includes('--leaf')
-await expect('ready native models=114 beat='+(leaf?'LEAF':ritual?'DAWN':'OFFER'))
+await expect(readyBeat+(leaf?'LEAF':ritual?'DAWN':'OFFER'))
 await wait(1100)
 const physical=async(a,b)=>{
   send('do')
@@ -56,7 +57,7 @@ await physical('PEEL','PROOF')
 await wait(1600)
 if(process.argv.includes('--resume')){
   send('leave');await wait(2000)
-  send('start');await expect('ready native models=114 beat=PROOF')
+  send('start');await expect(readyBeat+'PROOF')
   await wait(1600)
 }
 send('do');await expect('beat=END')
@@ -78,7 +79,7 @@ if(process.argv.includes('--key-first')){
 await wait(1900)
 if(process.argv.includes('--resume')){
   send('leave');await wait(2000);send('start')
-  await expect('ready native models=114 beat='+(process.argv.includes('--key-first')?'WITNESS':'TRUST'))
+  await expect(readyBeat+(process.argv.includes('--key-first')?'WITNESS':'TRUST'))
   await wait(1300)
 }
 await line('COMPARE')

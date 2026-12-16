@@ -19,6 +19,8 @@ internal class Mooring{
     private var listener=-1
     private var start=V()
     private var grip=V()
+    var ring:V?=null;private set
+    var knot:V?=null;private set
     private var highAt:Long?=null
     private var touchedAt:Long?=null
     var lift=0f;private set
@@ -40,13 +42,13 @@ internal class Mooring{
         else->"向上提起黄环，稳住船"
     }
     fun pad(i:Int)=when(i){
-        carrier->hoist(lift)
-        puller->if(stable)stretch(tension) else hem(fold)
+        carrier->ring
+        puller->knot?:hem(fold)
         else->null
     }
-    private fun slack(){puller=-1;tension=0f;fold=0f}
+    private fun slack(){puller=-1;knot=null;tension=0f;fold=0f}
     fun cancel(){
-        slack();carrier=-1;listener=-1;lift=0f;contact=0f
+        slack();carrier=-1;ring=null;listener=-1;lift=0f;contact=0f
         stable=false;latched=false;highAt=null;touchedAt=null
         shut.fill(false);open.fill(false)
     }
@@ -79,9 +81,12 @@ internal class Mooring{
         if(carrier>=0){
             val h=hands.firstOrNull{it.side==carrier}
             if(h==null||!shut[carrier]||!h.pin.near(start,.269f,.75f,.272f)){
-                carrier=-1
+                carrier=-1;ring=null
                 if(!latched){lift=0f;stable=false;highAt=null;slack()}
             }else if(!latched){
+                // The hinge follows the pinch, including lateral travel. Lift
+                // is still measured from first contact, never from the mesh.
+                ring=h.pin
                 lift=((h.pin.y-start.y)/.416f).coerceIn(0f,1f)
                 if(lift<if(stable).69f else .87f){
                     highAt=null;stable=false;slack()
@@ -89,6 +94,9 @@ internal class Mooring{
                     if(highAt==null)highAt=now
                     if(now-highAt!!>=160){stable=true;if(help){latched=true;lift=1f}}
                 }
+            }else if((h.pin-ring!!).length()>.10f){
+                // A caught ring stays in the ferryman's clasp as we withdraw.
+                carrier=-1;ring=null
             }
         }
         if(puller<0)return false
@@ -102,7 +110,7 @@ internal class Mooring{
         if(k==Beat.MOOR){
             val f=(delta.z/.442f).coerceIn(0f,1f)
             if(!stable||abs(delta.x-.15f*f)>.235f||abs(delta.y-.116f*f)>.213f||delta.z !in -.13f.. .71f)slack()
-            else tension=f
+            else {tension=f;knot=h.pin}
         }else{
             // Follow the arc of the sewn edge. A flat drag across the plate cannot lift it.
             val p=hem(0f)+delta-seamPivot

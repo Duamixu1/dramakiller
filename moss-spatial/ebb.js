@@ -1,10 +1,41 @@
 import * as T from 'three'
 import {group,box,ball,cord,ring,bloom,leaf,cut,lengthwise,texture,cream,pine,ink,gold,sand,red,hot,range} from './studio.js'
 
+// The playing hand still grabs the original yellow ring. The two stays
+// terminate on the thwarts, not at the centre of the reconstructed mesh.
+export function skiffRig(){
+ const boat=new T.Group()
+ ring(boat,0xffbf40,0,-.029,-.078,.104,.027).rotation.x=-1.04
+ ball(boat,cream,0,.012,0,.034)
+ // Weave the two stays through the near edge of the yellow lifting ring.
+ cord(boat,red,[[-.046,-.066,.017],[0,-.017,.027],[.042,-.06,.017]],.012)
+ lengthwise(boat,0x85401f,[0,-.048,0],[0,.016,0],.017)
+ for(const s of [-1,1]){
+   const end=[s*.227,-.219,.033]
+   lengthwise(boat,0xb77938,[0,-.03,0],end,.014)
+   ball(boat,gold,...end,.025,.021,.026,8)
+ }
+ // The rope simulation attaches at the waist of this post.
+ lengthwise(boat,0x74371b,[.322,-.294,.081],[.322,-.175,.081],.033,.028)
+ ball(boat,0xad6336,.322,-.17,.081,.041,.015,.04,8)
+ for(const y of [-.214,-.196])ring(boat,red,.322,y,.081,.034,.011).rotation.x=1.57
+ return boat
+}
+
 // Long axes of the viaduct run across the bay. Leave the central opening free
 // for the cast, the boat in the distance and the player's seated sight line.
+export function boatRest(){
+ const stand=new T.Group()
+ lengthwise(stand,0x653724,[0,-.99,0],[0,-.058,0],.094,.064,8)
+ for(let i=0;i<3;i++)ring(stand,i===1?gold:red,0,-.163+.032*i,0,.072,.016).rotation.x=Math.PI/2
+ for(const s of [-1,1]){
+   lengthwise(stand,0xb2793e,[0,-.095,0],[0,.044,.153*s],.045,.033,6)
+   lengthwise(stand,0x46291b,[-.157,.045,.149*s],[.157,.045,.149*s],.031,.031,6)
+ }
+ return stand
+}
 export async function redBridge(emit){
- const g=()=>new T.Group(),arch=g(),steps=g(),sea=g(),boat=g(),hand=g(),felt=g(),plate=g(),ear=g(),rope=g()
+ const g=()=>new T.Group(),arch=g(),steps=g(),sea=g(),hand=g(),felt=g(),plate=g(),ear=g(),rope=g()
  const dark=0x531f17,iron=0x253f3b,stone=0x496761
  for(const z of [0,-3.1,-6.7]){
    for(const side of [-1,1]){
@@ -91,23 +122,8 @@ export async function redBridge(emit){
    for(let i=0;i<7;i++)box(wake,0xab8253,x+range(-.08,.08),0,-.69+i*.062,range(.04,.17),.006,.011)
  }
  await emit('banks',[banks]);await emit('wash',[wake])
- // The boat origin is the top of the brass lifting ring.
- const hull=[[-.57,-.166],[-.36,-.373],[.342,-.373],[.555,-.155],[.315,-.213],[-.321,-.213]]
- cut(boat,0x873918,hull,.426)
- for(const s of [-1,1]){
-   cord(boat,gold,[[-.54,-.166,s*.218],[-.29,-.225,s*.218],[.29,-.225,s*.218],[.54,-.154,s*.218]],.021)
-   cord(boat,hot,[[-.47,-.26,s*.218],[0,-.316,s*.218],[.46,-.25,s*.218]],.027)
-   lengthwise(boat,0x855024,[0,-.029,0],[.31*s,-.198,.094],.017)
-   for(let j=-2;j<=2;j++)ball(boat,cream,j*.12,-.275,s*.221,.012)
- }
- box(boat,sand,0,-.206,0,.694,.029,.386)
- ball(boat,pine,.139,-.141,-.053,.182,.114,.103,9)
- for(let i=0;i<3;i++)ring(boat,0xa4b486,.073+i*.066,-.137,-.053,.107,.01).rotation.y=1.57
- for(let j=-3;j<=3;j++)box(boat,0x965323,j*.092,-.185,0,.008,.012,.364)
- for(const s of [-1,1])lengthwise(boat,0xb74422,[-.507,-.137,.197*s],[.494,-.139,.197*s],.029)
- ring(boat,0xffbf40,0,-.029,-.078,.104,.027).rotation.x=-1.04
- ball(boat,cream,0,.012,0,.034)
- await emit('skiff',[boat])
+ await emit('skiff',[skiffRig()])
+ await emit('boatRest',[boatRest()])
  // The island is a sleeping hand. Its weathered wrist and living boughs
  // rise out of one silhouette rather than a flat clue plaque.
  const wood=0xb28050

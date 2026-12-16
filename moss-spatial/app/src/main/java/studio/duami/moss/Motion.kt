@@ -3,6 +3,22 @@ package studio.duami.moss
 import kotlin.math.cos
 import kotlin.math.sin
 
+// Keep the forearm and the rendered knuckles in the same grasp frame.
+internal val Beat.sideGrip get()=this==Beat.TAKE||this==Beat.FIT||pool||this==Beat.JOIN||
+    this==Beat.MOOR||this==Beat.FELT||roots||finale
+
+// Wrap both distal joints around the moving edge. The wrist travels on
+// the viewer's side of the page rather than through its printed face.
+internal class EdgeGrip(private val at:V,private val normal:V){
+    val out=V(normal.y,-normal.x)
+    val wrist=at+out*.31f+V(.18f,.21f,.682f)
+    val palm=at+out*.319f+V(.027f,.152f,.364f)
+    val spread=out*.154f+V(.064f,.054f,.236f)
+    val thumbJoint=at+out*.241f-normal*.136f+V(z=.202f)
+    val indexJoint=at+out*.237f+normal*.147f+V(z=.149f)
+    fun tipJoint(tip:V,side:Float)=tip+out*.144f+normal*(side*.035f)+V(z=.043f)
+}
+
 // Accessible demonstration and simulator input use the same pinches, paths
 // and release tests as native tracking. There is no timer that solves a clue.
 internal class Motion(val key:Beat,help:Boolean=false){
@@ -173,8 +189,12 @@ internal class Motion(val key:Beat,help:Boolean=false){
             val angle=a.roll+(b.roll-a.roll)*f
             val q=if(key==Beat.JOIN)ry(angle) else rz(angle)
             val s=if(i==0)-1f else 1f
-            val paper=key==Beat.TAKE||key==Beat.FIT||key.pool||key==Beat.JOIN||key==Beat.MOOR||key==Beat.FELT||key.roots||key.finale
+            val paper=key.sideGrip
             val axis=when{
+                key==Beat.STAMP->stampAxis
+                key==Beat.DROP->seedAxis
+                key==Beat.PEEL->rz(((time-.68f)/1.37f).coerceIn(0f,1f)*HALF_TURN)*V(y=1f)
+                key==Beat.MOOR->if(i==0)V(-.13f,.61f,-.78f) else V(.08f,.989f,-.12f)
                 paper->V(.12f*s,.985f,-.11f)
                 key==Beat.OPEN->rz(((time-.68f)/1.36f).coerceIn(0f,1f)*HALF_TURN)*V(.13f,.99f)
                 else->V(.69f*s,.72f)

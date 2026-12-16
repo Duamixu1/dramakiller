@@ -12,6 +12,8 @@ import com.pico.spatial.core.math.*
 import com.pico.spatial.tracking.hand.*
 import com.pico.spatial.tracking.hand.HandJoint.Index.*
 import kotlin.math.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal fun Vector3.v()=V(x,y,z)
 private fun group()=Entity().apply{components.set(TransformComponent())}
@@ -22,9 +24,22 @@ internal fun Entity.at(p:V,q:Q=Q(),s:Float=1f,sy:Float=s,sz:Float=s){
     tr.setScaleVector(Vector3(s,sy,sz))
 }
 
-// Keep the local cast assigned across stage exits, never across process restarts.
-private var seats by mutableStateOf(0)
-internal class Pier(ctx:Context,private val trial:Boolean=false,private val lastTrial:Boolean=false,private val wholeTrial:Boolean=false){
+internal class Pier(ctx:Context,private val trial:Boolean=false,private val lastTrial:Boolean=false,
+                    private val wholeTrial:Boolean=false,private val bridgeTrial:Boolean=false){
+    private val session=java.util.UUID.randomUUID().toString()
+    private var seats by mutableStateOf(0)
+    var reading by mutableStateOf(false)
+        private set
+    val roster get()="同桌已入席 ${Integer.bitCount(seats)}/3"
+    val notes get()=buildList{
+        add("冬眠前，我替渡船按过一次印。我想知道姐姐去了哪里。")
+        if(key>=Beat.READ)add("冬七正联在砾生那里。票上有我的印，可我担保的只有冬渡。")
+        if(key>=Beat.NAME)add("值签记的是当值人。池边看到抽纸的动作，没看清脸。")
+        if(desk.pact!=null)add("我私下答应蓼蓼保"+desk.pact+"。"+if(desk.committed)"我当众选了"+desk.position+"。" else "要不要再让别人知道？")
+        if(desk.lend)add("我许了砾生，今夜把手腕借给孩子，让她听着脉搏睡。")
+        if(desk.songPact)add("我答应先替蓼蓼问春歌。"+when{desk.askedSong->"小半同意留一句。";desk.answered->"我先问了别的事。";else->""})
+        council.note(key,0).takeIf{it.isNotEmpty()}?.let{add(it)}
+    }
     private val sounds=SoundPool.Builder().setMaxStreams(8).setAudioAttributes(
         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
     private val voices=ctx.assets.list("").orEmpty().filter{it.startsWith("voice-")&&it.endsWith(".wav")}.map{it.removeSuffix(".wav")}
@@ -33,14 +48,24 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
         ctx.assets.openFd("$name.wav").use{sounds.load(it,1)}
     }
     private var voice=0
-    private fun cue(name:String,x:Float=0f){
+    private val delivery=mutableMapOf<String,VoiceCurve>()
+    private var spoken:VoiceCurve?=null
+    private var onset=0L
+    private fun cue(name:String,x:Float=0f,gain:Float=1f,rate:Float=1f){
         val pan=x.coerceIn(-1f,1f)*.23f
         val audio=cues[name]?:return
-        val stream=sounds.play(audio,.59f-pan,.59f+pan,if(name in voices)2 else 1,0,1f)
-        if(name in voices)voice=stream
+        val stream=sounds.play(audio,(.59f-pan)*gain,(.59f+pan)*gain,if(name in voices)2 else 1,0,rate)
+        if(name in voices){
+            voice=stream
+            spoken=if(stream!=0)delivery[name] else null
+            onset=SystemClock.uptimeMillis()
+        }
         if(key>=Beat.RISE)Log.i(TAG,"cue=$name stream=$stream")
     }
-    fun close(){cancel();sounds.release()}
+    fun close(){
+        relay?.let{if(it.getString("session",null)==session)it.edit().clear().apply()}
+        cancel();sounds.release()
+    }
     private val prefs=ctx.getSharedPreferences("dry_print",0)
     private val relay=if(ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE!=0)
         ctx.getSharedPreferences("seated",0) else null
@@ -48,6 +73,9 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
     // The stand-alone last tide starts with a kept orchard pact, a permitted
     // song, letters on the table and no previous offer to lend a wrist.
     private val desk=if(wholeTrial)Desk()
+        // Debug rehearsal. Liao was promised the orchard, and the ferryman
+        // backs it. Let the player choose whether to honour the promise.
+        else if(bridgeTrial)Desk(Beat.STANCE,512 or 16 or 3)
         else if(lastTrial)Desk(Beat.WISH,2097152 or 524288 or 131072 or 65536 or 32768 or 16384 or 2048 or 256 or 128 or 16 or 3)
         else if(trial)Desk(Beat.CROSSING,32768 or 16384 or 2048 or 256 or 16 or 128 or 3)
         else Desk(resumeAt(Beat.entries.firstOrNull{it.name==prefs.getString("beat","")}?:Beat.OFFER),prefs.getInt("clues",0),prefs.getString("ledger","").orEmpty())
@@ -59,16 +87,19 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
         fun save(book:android.content.SharedPreferences){
             val edit=book.edit().putString("beat",key.name).putInt("turn",rev).putInt("clues",desk.found)
             if(book===relay){
+                edit.putString("session",session).putInt("mask",seats)
+                for(i in 1..3)edit.putString("note$i",council.note(key,i))
                 edit.putString("pending",pending.joinToString(""))
                 for(i in 1..3)edit.putString("seat$i",if(key.finale)council.message(key,i) else "")
             }else edit.putString("ledger",council.save())
             edit.apply()
         }
         pending=council.pending(key)
-        if(!trial&&!lastTrial&&!wholeTrial)save(prefs)
+        if(!trial&&!lastTrial&&!wholeTrial&&!bridgeTrial)save(prefs)
         relay?.let{save(it)}
     }
     private lateinit var hollow:RootStage
+    private lateinit var sister:Sister
     private lateinit var boats:TideStage
     private var roomSound=0
     private var fadingAir=0
@@ -139,7 +170,19 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
     private val rack=group()
     private val pages=group()
     private val models=mutableMapOf<String,Entity>()
+    private val huai=HuaiFace()
+    private val shawl=ShawlMotion()
+    private val witnesses=listOf(WitnessMotion(2),WitnessMotion(3))
+    private val elbows=List(2){group()}
+    private lateinit var witnessDigits:List<List<Entity>>
+    private lateinit var rightEyes:List<Entity>
+    private lateinit var rightBrows:List<Entity>
+    private lateinit var rightWhite:Entity
+    private fun Entity.pose(c:Carving)=at(c.at,c.q,c.scale.x,c.scale.y,c.scale.z)
     private val heads=List(3){group()}
+    private val seats3D=List(3){group()}
+    private var overhead:Entity?=null
+    private var framing=0f
     private val actors=List(3){Acting(it+1)}
     private lateinit var pivots:List<List<Float>>
     private var centre=V()
@@ -187,12 +230,29 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
     private val measured=arrayOfNulls<List<V>>(2)
     private fun obj(name:String)=models.getValue(name)
     suspend fun build(c:Context,panel:Entity?){
+        withContext(Dispatchers.IO){
+            for(line in Beat.entries.filter{it.actor in 1..3||it.actor==4&&(it.roots||it>=Beat.DIVIDE)}){
+                val asset="voice-"+line.name.lowercase()
+                if(asset in voices)c.assets.open("$asset.wav").use{
+                    VoiceCurve.read(it.readBytes())?.let{curve->delivery[asset]=curve}
+                }
+            }
+        }
         root.addChild(scene);scene.at(incline*pier,incline,s=scale)
         scene.addChild(rack);rack.at(base,tilt,UNIT/scale)
         rack.addChild(pages)
         rack.addChild(watch)
         pivots=c.assets.open("pivots.txt").bufferedReader().useLines{lines->lines.map{row->row.split(' ').map{it.toFloat()}}.toList()}
-        for(i in 0..2)scene.addChild(heads[i])
+        for(i in 0..2){
+            scene.addChild(seats3D[i])
+            seats3D[i].addChild(heads[i])
+        }
+        elbows.forEachIndexed{j,elbow->
+            val p=pivots[j+1]
+            seats3D[j+1].addChild(elbow)
+            elbow.at(V(p[7],p[8],p[9]))
+        }
+        overhead=panel
         panel?.let{
             root.addChild(it)
             if(emu)it.at(V(0f,.272f,-.85f),rx(.26f),1.02f)
@@ -209,12 +269,24 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
                 name in BridgeStage.props->rack
                 name in Altar.props->rack
                 name in PoolStage.props->watch
-                listOf("head","eyes","mouth","brows","white","leaf").any{name.startsWith(it)}->heads[name.last().digitToInt()-1]
+                name=="arm1"||name=="shawl"->seats3D[0]
+                name=="sprig"->seats3D[1]
+                name in listOf("body1","body2","body3")->seats3D[name.last().digitToInt()-1]
+                name in listOf("arm2","arm3","palm2","palm3","finger2","finger3")->elbows[name.last().digitToInt()-2]
+                listOf("head","eyes","mouth","brows","white","leaf","lip").any{name.startsWith(it)}->heads[name.last().digitToInt()-1]
                 name.startsWith("strip")||name in listOf("book","cover","ticket","blank","halo","marks")->pages
                 name=="rack"->rack
                 else->scene
             }
             parent.addChild(e)
+        }
+        rightEyes=heads.mapIndexed{i,head->instance("eyes${i+1}",head)}
+        rightBrows=heads.mapIndexed{i,head->instance("brows${i+1}",head)}
+        rightWhite=instance("white3",heads[2])
+        sister=Sister(models){instance(it,scene)}
+        witnessDigits=elbows.mapIndexed{j,elbow->
+            val name="finger${j+2}"
+            List(4){if(it==0)obj(name) else instance(name,elbow)}
         }
         carved=hands.mapIndexed{i,hand->
             rack.addChild(hand);hand.enabled=false
@@ -227,7 +299,7 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
         altar=Altar(models,instance("glow",rack),instance("shade",rack),instance("shade",rack),
             List(24){instance("petal",scene)},List(3){instance("glow",scene)})
         bridge=BridgeStage(models,instance("glow",rack),instance("glow",rack),instance("shade",rack),
-            instance("glow",scene),instance("strand",rack))
+            instance("glow",scene),instance("strand",rack),instance("cradle",scene),instance("glow",rack))
         hollow=RootStage(models,List(3){instance("rib",scene)},List(33){instance("mote",scene)},
             List(12){instance("glow",if(it==3||it==4)scene else rack)},instance("shade",rack),
             List(2){instance("buttress",scene)})
@@ -235,7 +307,7 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
             instance("shade",rack),List(21){instance("petal",scene)})
         bands=List(8){obj(if(it==0)"strip" else "strip$it")}
         for(p in listOf(V(-1.6f,.01f,-.36f),V(1.71f,.01f,-.385f),V(.02f,.012f,2.15f))){
-            val dark=instance("shade",scene)
+            val dark=instance("shade",when{p.x<0->seats3D[0];p.x>1f->seats3D[2];else->scene})
             dark.at(p,s=if(p.z>0)1.83f else 1.01f,sy=1f,sz=if(p.z>0)1.09f else .65f)
             shadows.add(dark)
         }
@@ -278,7 +350,7 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
         return h.copy(joints=measured[id])
     }
     fun track(samples:List<Hand>){
-        if(!ready||demo||!centered)return
+        if(!ready||demo||!centered||reading)return
         feed(samples)
     }
     private fun feed(samples:List<Hand>,stamp:Long=SystemClock.uptimeMillis()){
@@ -287,7 +359,10 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
         for(i in 0..1){
             val h=samples.firstOrNull{it.side==i}
             hands[i].enabled=h!=null
-            if(h!=null)carved[i].draw(h,h.joints,desk,motion?.key)
+            if(h!=null){
+                carved[i].waterLevel=.397f+.012f*sin(2.7f*t)
+                carved[i].draw(h,h.joints,desk,motion?.key)
+            }
         }
         sync()
     }
@@ -303,9 +378,10 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
         when(args.getOrNull(2)){
             "on"->{
                 seats=seats or mask
-                if(inPrivate&&voice!=0){sounds.stop(voice);voice=0}
+                persist()
+                if(inPrivate&&voice!=0){sounds.stop(voice);voice=0;spoken=null}
             }
-            "off"->seats=seats and mask.inv()
+            "off"->{seats=seats and mask.inv();persist()}
             "lock"->{
                 if(seats and mask==0||args.getOrNull(3)!=rev.toString())return false
                 if(!council.submit(key,id,args.getOrNull(4)?.toIntOrNull()?:return false))return false
@@ -322,8 +398,12 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
     fun command(cmd:String){
         if(!ready)return
         if(cmd=="center"){center();return}
+        if(cmd=="notes"&&!key.timed&&!demo&&!desk.holding){
+            cancel();reading=!reading;return
+        }
+        if(reading)return
         if(waiting){
-            if(cmd=="fallback")seats=seats and (1 shl (waitingFor?:desk.witness)).inv()
+            if(cmd=="fallback"){seats=seats and (1 shl (waitingFor?:desk.witness)).inv();persist()}
             return
         }
         if(key==Beat.CHANT&&motion?.key==Beat.DAWN&&cmd=="do")cancel()
@@ -353,6 +433,7 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
         sync()
     }
     private fun startRite(){
+        spoken=null
         desk.rite.enter(key,SystemClock.uptimeMillis())
         if(voice!=0){sounds.stop(voice);voice=0}
         raising=false
@@ -461,6 +542,7 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
             Log.i(TAG,"hold=$side back=$back")
         }
         if(key!=desk.beat){
+            reading=false
             key=desk.beat;age=0f
             startRite()
             when(key){
@@ -513,8 +595,38 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
         pool.draw(desk,t,age,dt,dawn)
         altar.draw(desk,t,age,dt)
         bridge.draw(desk,t,age,dt)
+        if(key==Beat.CRADLE&&accent<2&&age>=1.74f+.58f*accent){
+            cue("wood",.83f,if(accent==0).31f else .22f,if(accent==0).78f else .72f)
+            accent++
+        }
+        val oldCloth=shawl.cloth
+        shawl.step(key,age,dt,desk.letters)
+        if(oldCloth<.24f&&shawl.cloth>=.24f)cue("felt",-.92f,.24f,.91f)
         hollow.draw(desk,t,age,dt)
         boats.draw(desk,t,age,dt)
+        val reading=if(key.actor==4)spoken?.at((SystemClock.uptimeMillis()-onset)*.001f) else null
+        val fruit=if(key==Beat.DIVIDE)desk.token.item(1)?:desk.token.item(0) else null
+        sister.draw(key,t,age,dt,hollow.sisterVisible,hollow.awake,boats.reveal,reading,fruit)?.let{
+            boats.pass(age,it,base,tilt,UNIT/scale)
+        }
+        if(key==Beat.BITE&&age>=.86f&&accent==0){
+            cue("splitpear",.22f,.49f,1.42f)
+            accent++
+        }
+        // Widen the aisle behind the bell while the crossing is hidden
+        // by the roots. Keep the camera and every hand target stationary.
+        val room=when{
+            key>=Beat.DIVIDE->boats.reveal
+            hollow.sisterVisible->1f
+            else->0f
+        }
+        if(framing!=room){
+            framing=if(dt==0f||abs(framing-room)<.001f)room else framing+(room-framing)*(1-exp(-dt*5f))
+            seats3D[0].at(V(x=-.217f*framing))
+            seats3D[1].at(V(x=-.52f*framing))
+            seats3D[2].at(V(x=.52f*framing))
+            if(emu)overhead?.at(V(0f,.272f+.071f*framing,-.85f),rx(.26f),1.02f)
+        }
         if(key==Beat.RING){
             if(accent==0&&age>=.21f){cue("rootbell");accent++}
             if(accent==1&&age>=.73f){cue("voice-ring");accent++}
@@ -561,10 +673,11 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
             val p=pivots[i]
             val a=actors[i]
             val follow=when{
+                key==Beat.DIVIDE&&held->if(id==1)desk.token.item(0)?:fruit else fruit
                 key.finale&&held->if(key==Beat.DROP)null else desk.token.item()
                 key.roots&&held->desk.ear.pad(1)?:desk.ear.pad(0)
                 key.bridge&&id==2&&key==Beat.MOOR&&desk.trust==Beat.DISTANCE->null
-                key==Beat.MOOR&&held->if(id==3)hoist(desk.rope.lift)else stretch(desk.rope.tension)
+                key==Beat.MOOR&&held->if(id==3)desk.rope.ring?:hoist(desk.rope.lift) else desk.rope.knot?:stretch(desk.rope.tension)
                 key==Beat.FELT&&held->hem(desk.rope.fold)
                 key==Beat.PULSE&&held->silver
                 !held->null
@@ -573,34 +686,49 @@ internal class Pier(ctx:Context,private val trial:Boolean=false,private val last
                 key==Beat.SIGHT&&id==3->null
                 else->watchPoint(key,desk.progress)
             }
-            a.tick(key,age,t,dt,follow,desk.rite.side,desk)
-            // Visually separate an interrupted line from the next gesture.
-            val startle=if(key==Beat.CUT)(age-i*.148f).let{if(it in 0f.. .44f)sin(HALF_TURN*it/.44f) else 0f} else 0f
-            val nod=.045f*a.speech-.107f*startle
-            val whisper=if(id==2&&key in Beat.INVITE..Beat.CONFIDE)(1-exp(-age*3.5f)) else 0f
-            val lean=if(key==Beat.CUT||key==Beat.ECHO)when(id){
-                1->-.054f*max(0f,-a.arm)
-                2->-.068f*a.arm
-                else->.061f*startle
-            } else .098f*whisper
-            heads[i].at(V(p[0]+lean,p[1]+a.breath-nod*.26f-.037f*whisper,p[2]+.088f*a.arm-.086f*startle+.107f*whisper),
-                ry(a.yaw+a.breath)*rx(a.pitch+nod+a.breath)*rz(a.cant+a.breath))
-            val gesture=when(i){
-                0->ry(-.47f*(1-pull)-min(0f,a.arm)*.94f)*rz(.41f*a.arm-.13f*(1-pull))
-                1->rx(-1.11f*a.arm+a.breath*2)*ry(.31f*a.arm)*rz(-.22f*a.arm)
-                else->rx(.31f*a.arm)*ry(-.14f*a.arm)*rz(-.11f+.39f*a.arm+a.breath)
+            val recorded=when{
+                id!=key.actor->null
+                seats!=0&&inPrivate->0f
+                else->spoken?.at((SystemClock.uptimeMillis()-onset)*.001f)
             }
-            obj("arm$id").at(V(p[7],p[8],p[9]),gesture)
-            val dx=a.gaze*if(id==3).045f else .028f
-            obj("eyes$id").at(V(dx,p[3]-.052f*a.down,.39f*abs(dx)),sy=a.lid)
-            obj("brows$id").at(V(y=a.lift*.058f,z=.012f*a.lift),rz(a.cant*.31f))
-            if(id==3)obj("white3").at(V(y=p[3]),sy=a.lid)
+            a.tick(key,age,t,dt,follow,desk.rite.side,desk,recorded)
+            val anchor=V(p[0],p[1],p[2])
+            if(id==1){
+                val startle=if(key==Beat.CUT&&age in 0f.. .44f)sin(HALF_TURN*age/.44f) else 0f
+                val nod=.045f*a.speech-.107f*startle
+                val lean=if(key==Beat.CUT||key==Beat.ECHO)-.054f*max(0f,-a.arm) else 0f
+                val neck=huai.neck(a,nod,lean,startle)
+                heads[i].at(anchor+neck.at,neck.q)
+                val rest=ry(-.47f*(1-pull)-min(0f,a.arm)*.94f)*rz(.41f*a.arm-.13f*(1-pull))
+                obj("arm1").at(V(p[7],p[8],p[9]),shawl.arm(rest))
+                obj("shawl").pose(shawl.drape(V(anchor.x,0f,anchor.z),a.breath))
+                val face=huai.pose(a,key,age)
+                obj("eyes1").pose(face.eye)
+                rightEyes[i].pose(face.otherEye)
+                obj("brows1").pose(face.brow)
+                rightBrows[i].pose(face.otherBrow)
+                obj("mouth1").pose(face.mouth)
+                obj("lip1").pose(face.lip)
+                continue
+            }
+            val motion=witnesses[i-1].step(a,key,age,dt,desk)
             if(id==2){
-                val tremble=if(key==Beat.CUT||key==Beat.ECHO).32f*sin(age*16)*exp(-age*2) else 0f
-                obj("leaf2").at(V(p[10],p[11],p[12]),rz(.116f*a.gaze+a.breath+tremble)*ry(-.17f*a.gaze))
+                obj("sprig").enabled=motion.sprig!=null
+                motion.sprig?.let{obj("sprig").at(V(p[7],p[8],p[9])+it.at,it.q)}
             }
-            val shut=if(key==Beat.CUT&&id==1).24f else .52f
-            obj("mouth$id").at(V(p[4],p[5],p[6]),rz(-a.cant*.63f),1f-.22f*a.speech,shut+1.87f*a.speech+.34f*startle*(if(id==1)0 else 1),1f)
+            heads[i].at(anchor+motion.head.at,motion.head.q)
+            obj("arm$id").at(V(),motion.arm)
+            obj("palm$id").pose(motion.palm)
+            witnessDigits[i-1].forEachIndexed{j,finger->finger.pose(motion.digits[j])}
+            val face=motion.features
+            obj("eyes$id").pose(face.eye)
+            rightEyes[i].pose(face.otherEye)
+            obj("brows$id").pose(face.brow)
+            rightBrows[i].pose(face.otherBrow)
+            obj("mouth$id").pose(face.mouth)
+            face.leaf?.let{obj("leaf2").pose(it)}
+            face.white?.let{obj("white3").pose(it)}
+            face.otherWhite?.let{rightWhite.pose(it)}
         }
     }
     companion object{const val TAG="MossPier"}

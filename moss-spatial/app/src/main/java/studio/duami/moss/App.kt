@@ -62,6 +62,7 @@ class MossApp:Application(){
                         "roots"->if(active==null)enter(applicationContext,1)
                         "tide"->if(active==null)enter(applicationContext,2)
                         "full"->if(active==null)enter(applicationContext,3)
+                        "bridge"->if(active==null)enter(applicationContext,4)
                         "leave"->if(active!=null)leave(applicationContext)
                         else->if(command?.startsWith("seat:")==true){
                             if(active?.seat(command)==true&&isOrderedBroadcast)setResultCode(1)
@@ -101,13 +102,13 @@ private fun entry(scope:SpatialAppScope)=with(scope){
 }
 @Composable private fun Slip(label:String,primary:Boolean=false,action:()->Unit){
     Box(Modifier.background(if(primary)Color(0xffaa3619)else Color(0xff27534a),RoundedCornerShape(3.dp))
-        .clickable(onClick=action).height(42.dp).padding(horizontal=17.dp),contentAlignment=Alignment.Center){
+        .clickable(onClick=action).height(42.dp).padding(horizontal=12.dp),contentAlignment=Alignment.Center){
         Text(label,color=paper,fontSize=18.sp)
     }
 }
 @Composable private fun Theatre(){
     val c=LocalContext.current
-    val w=remember{Pier(c,preview==1,preview==2,preview==3)}
+    val w=remember{Pier(c,preview==1,preview==2,preview==3,preview==4)}
     val hmd=remember{runCatching{HMDTrackingProvider()}.getOrNull()}
     val hands=remember{if(c.checkSelfPermission(PERM)==PackageManager.PERMISSION_GRANTED)runCatching{HandTrackingProvider()}.getOrNull() else null}
     DisposableEffect(Unit){
@@ -133,6 +134,18 @@ private fun entry(scope:SpatialAppScope)=with(scope){
                 .padding(5.dp).border(1.dp,Color(0xffc99c63)).padding(horizontal=18.dp,vertical=10.dp),
                 verticalArrangement=Arrangement.spacedBy(8.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 val k=w.key
+                if(w.reading){
+                    val notes=w.notes
+                    var page by remember(k){mutableStateOf(notes.lastIndex)}
+                    Text("小满私卷　${page+1} / ${notes.size}　·　仅自己看",color=gold,fontSize=18.sp)
+                    Text(notes[page],color=paper,fontSize=21.sp)
+                    Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                        if(page>0)Slip("上一页"){page--}
+                        if(page<notes.lastIndex)Slip("下一页"){page++}
+                        Slip("合上私卷",true){w.command("notes")}
+                    }
+                    return@Column
+                }
                 val name=when{
                     k.actor==4&&(k.roots||k.finale)->"小半"
                     k in Beat.WRIST..Beat.SCHOOL||k in listOf(Beat.DEBTS,Beat.SLIPS,Beat.VOICES,Beat.TERMS)->""
@@ -140,13 +153,14 @@ private fun entry(scope:SpatialAppScope)=with(scope){
                 }
                 Text(if(w.failure)"春祭册未能打开，请退出后重试。" else if(!w.ready)"船靠岸了……" else name+"    "+w.caption,color=paper,fontSize=21.sp)
                 val hint=when{
+                    k==Beat.OFFER->w.roster+"　·　"+k.guide
                     (k==Beat.ECHO||k==Beat.AGAIN||k==Beat.ONCE)&&!w.sneezed->"……"
                     k==Beat.CHANT&&w.raising->"掌心张开，停一下"
                     k==Beat.CHANT->k.guide
                     k==Beat.JOIN||k.roots&&k.physical||k.finale->w.hint
                     w.snapped->"星印吻合，松手放下"
                     w.back->"冬七  ·  背面"
-                    w.demo&&k.physical->"辅助演示  ·  "+k.guide
+                    w.demo&&k.physical->"辅助演示  ·  "+if(k.bridge)w.hint else k.guide
                     else->w.hint
                 }
                 Text(hint,color=gold,fontSize=18.sp)
@@ -165,6 +179,7 @@ private fun entry(scope:SpatialAppScope)=with(scope){
                         w.alternative?.let{Slip(it){w.command("ask")}}
                         Slip(w.action,true){w.command("do")}
                     }
+                    if(w.ready&&!w.demo&&!w.held&&!k.timed)Slip("私卷"){w.command("notes")}
                     Slip("回正"){w.command("center")}
                     Slip("离席"){leave(c.applicationContext)}
                 }

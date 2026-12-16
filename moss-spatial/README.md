@@ -1,6 +1,6 @@
 # 群山的乳名 · 第一幕《干掉的手印》
 
-Android Kotlin + PICO Spatial SDK 6.2.8，包名 `studio.duami.moss`。原生 0.8.1，头显坐席为小满。「两片旧叶」「退潮后的红桥」「梨根深处」和「最后一潮」支持在调试电脑上加三位同桌。原生单人流程可离线运行。APK 直接加载本地 GLB，使用 SpatialView、Stage、手部和头部追踪以及空间桌牌。网页与 WebXR 继续独立运行。
+Android Kotlin + PICO Spatial SDK 6.2.8，包名 `studio.duami.moss`。原生 0.8.2，头显坐席为小满。「两片旧叶」「退潮后的红桥」「梨根深处」和「最后一潮」支持在调试电脑上加三位同桌。原生单人流程可离线运行。APK 直接加载本地 GLB，使用 SpatialView、Stage、手部和头部追踪以及空间桌牌。网页与 WebXR 继续独立运行。
 
 ## 试演时留意的细节
 
@@ -41,6 +41,18 @@ Android Kotlin + PICO Spatial SDK 6.2.8，包名 `studio.duami.moss`。原生 0.
 
 ## 梨根里谁先开口
 
+小半在梨根和分梨时共用[一套木偶](sister.js)。运行 `node export.mjs --sister` 只导出她的头、肩背、眼、闭眼弧线、眉、笑线、口型、耳铃、手和袖子。加上 `--quay` 同时更新渡口的灯绳和木桩。[表演节奏](app/src/main/java/studio/duami/moss/SisterMotion.kt)与[模型装配](app/src/main/java/studio/duami/moss/Sister.kt)分开。口型跟随录音，缺少录音时沿用台词节拍。
+
+在已安装调试包的专用模拟器上运行以下命令，按实际情况替换设备号。两段独立试演各自保存日志、关键画面和无声录屏，录制段按正常速度播放。
+
+```sh
+ANDROID_SERIAL=emulator-5582 MOSS_LOG=/tmp/moss-root node roots-test.mjs --fast --shots --wake-clip
+ANDROID_SERIAL=emulator-5582 MOSS_LOG=/tmp/moss-tide node tide-test.mjs --fast --shots --bite-clip
+```
+
+- 唤醒时看蓼蓼何时从铃转向山里、槐婆婆何时放开披肩、砾生何时张开手。对照交信与藏信、帮忙稳铃与独自拉铃两条路线。小半叫出小满的名字后抬手比身高，手指应落在眼睛旁边。
+- 分梨时轮流先拿左、右半只，观察小半的目光。双手分开后大半只应从手中连续移到她的掌心，在“大的归我”后的停顿贴近嘴边，放下后露出咬痕。玩家面前只留小半只。运行 `node export.mjs --pear` 可单独重建两半梨和咬过的梨。
+
 - 蓼蓼决定要不要托小满问春歌。木偶记得旧约和桥下的指路。接下新约又改口，蓼蓼会收回舌叶，其他两席只知道实际问了什么。
 - 槐婆婆交出或藏起旧信，改变桌面实物和小半对信的回答。木偶延续桥下是否坦白的立场。
 - 砾生可以松开孩子的手去按铃架。木偶根据借腕、接船和公开揭约做决定。三席都可推翻默认选择。
@@ -54,6 +66,7 @@ Android Kotlin + PICO Spatial SDK 6.2.8，包名 `studio.duami.moss`。原生 0.
 - 白页背面的蓝线能补足换页证据。砾生愿不愿意为学堂腾船，还要看小满是否把私证摆到桌上。只签署名或只指对人都不能替代选对依据。
 - 首轮平票，多出「园＋借腕拆床」。把自家床板拆给学堂铺地，能让女孩在果园踩拍子，代价是姐弟睡草席。先看砾生许没许过腾船，再看奶奶是否交信、谁愿意留歌。许下床板后仍可收回，违约留在账上。
 - [全剧脚本](full-test.mjs) 会重启指定模拟器中的调试应用。常规运行保守私证，加 `--cite` 公开白页，加 `--hide --keep` 不签名也不换证。启动分席服务后可用 `--seats --bed` 运行三席独立提交的复投场次。设置 `MOSS_LOG` 为输出文件路径，加 `--shots --hands` 留下关键帧。均使用单独试演且核对主存档。
+- 换模型后加 `--acting` 留出对视与手势的表演时间，其他读白仍会快进。重点回看翻页过中线、揭纸条、池边反问、红桥收手、左手稳铃与右手拨穗、盖章和投梨核。[动作回归](app/src/test/java/studio/duami/moss/CastContactTest.kt) 检查握点、指节、衣领与关键视线。运行 `node export.mjs --root-bed` 仅重建山腹桌面和灯钩。实机复核时分别用左、右手靠近纸沿，并从侧面观察拇指和支架的间距。
 
 ## 封存指认与最后一潮
 
@@ -79,6 +92,12 @@ Android Kotlin + PICO Spatial SDK 6.2.8，包名 `studio.duami.moss`。原生 0.
 | 未成交 | 只比对两道结 | 不编造旧约，正常查验 |
 
 蓼蓼指路时会亮起梨核位置，没指路也能自行摸索。砾生在上回与小满公开站在同一边时，通常愿意帮忙。婆婆若曾被指出手指白印，也会坦白。分席玩家可推翻各自木偶的默认选择。口头借腕不会替玩家直接解开结。
+
+## 四人真人试演
+
+[主持与玩家流程](四人试演.md) · [Mac 主持台启动器](四人试演.command)
+
+小满在 PICO 调试版点「从头试演」，其他三席在各自手机阅读私卷。本目录先 `npm ci --ignore-scripts`，再用指定 MOSS 序列号运行 `ANDROID_SERIAL=emulator-5582 npm run table`，访问 [本机主持台](http://127.0.0.1:4372/)。默认仅在本机预演。需要手机时再在可信的私人 Wi-Fi 上开启手机入口，逐个出示二维码。手机锁屏、暂离不会自动交回木偶。离席后新场需重发席签。
 
 ## 本机分席试演
 
@@ -135,6 +154,12 @@ adb -s "$ANDROID_SERIAL" shell am start -n studio.duami.moss/.LaunchActivity
 - [RiteTest.kt](app/src/test/java/studio/duami/moss/RiteTest.kt) 检查左右手、不同采样率、误触、截止时刻和三人反应。完整模拟器脚本先打断一次，再听完一次。仅测试问山段时可从 DAWN 运行 `node smoke.mjs --ritual`，加 `--stay` 会停在 DAWN。
 
 - [Desk.kt](app/src/main/java/studio/duami/moss/Desk.kt) 维护持有者、书页进度和证据状态。[Pier.kt](app/src/main/java/studio/duami/moss/Pier.kt) 统一头部、书架和手部坐标，按角色身份驱动视线、眨眼、开口和手臂动作。
+- [WitnessMotion.kt](app/src/main/java/studio/duami/moss/WitnessMotion.kt) 把蓼蓼和砾生的头、前臂、手腕与四根手指连起来。两人各复用一件指模，拇指跟随掌心。运行 `node export.mjs --witness-arms` 仅重建两人的前臂、掌心和指模。复建头模见[三视图与装配](../art/witnesses/README.md)。
+- [costumes.js](costumes.js) 以原有座位、肘点和腕点为基准制作三套衣装。`node export.mjs --costumes` 导出三人的身体和袖子，也会同步蓼蓼、砾生的掌心和指模，不改头模、活动五官、场景或交互坐标。调整后检查槐婆婆递册时手腕与袖口、蓼蓼收手时手指与膝盖、砾生伸手时手背与袖口的交接。
+- [红桥小船、摇篮和披肩](../art/props/README.md) 记录了三个 Tripo 模型的简化、装配与检查步骤。`node export.mjs --fittings` 导出衣装、独立披肩、梨叶、小船、木托和摇篮。红桥的手持叶 sprig 与蓼蓼的头饰 leaf2、桌上的证物分别装配。
+- [红桥动作](app/src/main/java/studio/duami/moss/BridgeMotion.kt) 让手指先到绣边再牵动披肩。黄环和绳耳跟随捏合点，船体围绕黄环摆动。砾生答应帮忙时，提稳后木托接住船底。独自解绳时，先放黄环会让船落回水面。
+- 给 `acting-test.mjs` 加上 `--record` 可录下两条分支。指定 `MOSS_LOG` 为本机可写的路径前缀，生成两段无声的模拟器画面及各自的声音触发日志。录制模式会延长停留时间，方便观察对白动作和双手交接。
+- [红桥表演回归](acting-test.mjs) 使用专用模拟器的调试包。运行 `ANDROID_SERIAL=emulator-5582 MOSS_LOG=/tmp/moss-acting node acting-test.mjs`，按实际设备替换序列号。脚本会重启该调试应用两次，从同一份果园承诺走到守约、认结、接船，以及改口、拒绝认结、独自解绳。每条路线都进入退潮并比对原存档，在指定前缀下保存分支画面。完整试演另用 `full-test.mjs --shots --acting`。
 - [Motion.kt](app/src/main/java/studio/duami/moss/Motion.kt) 向同一套接触判定传入模拟轨迹。[DeskTest.kt](app/src/test/java/studio/duami/moss/DeskTest.kt) 覆盖动作、反例和回席。可在专用模拟器上从开场运行 `ANDROID_SERIAL=emulator-5582 node smoke.mjs --resume`，另一次从开场用 `--show` 直接亮证。替换实际序列号，每轮先关闭该调试应用。脚本会推进并重演本地试演，只适用于独立测试存档。
 - 池边两条路线分别用 `--show --challenge` 和 `--key-first --resume --review`。前者先看灯影并测试错误指认，后者先提钥匙，在码头和池边各离席一次，最后重看灯影。
 - [Watch.kt](app/src/main/java/studio/duami/moss/Watch.kt) 和 [PoolStage.kt](app/src/main/java/studio/duami/moss/PoolStage.kt) 共用物件坐标和移动范围。[pool.js](pool.js) 从网页舞台提取船灯、双线纸影、黄穗钥匙及梨花封蜡，在构建时重做近身影幕与签袋。

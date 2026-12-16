@@ -4,6 +4,9 @@ import kotlin.math.*
 
 internal val chopHome=V(.827f,.564f,.198f)
 internal val stampSpot=V(0f,.513f,.104f)
+internal val stampAxis=V(.025f,.17f,-.985f)
+internal val seedAxis=V(.02f,.981f,-.192f)
+internal fun stampKnob(p:V,pressure:Float)=p+V(y=.035f-.009f*pressure)
 internal val seedHome=V(0f,.344f,.496f)
 internal fun deckSpot(fruit:Boolean)=V(if(fruit).686f else -.686f,.601f,-.183f)
 internal fun pearGrip(i:Int)=V(if(i==0)-.358f else .358f,.634f,.261f)

@@ -27,29 +27,47 @@ export function gouache(){
    const {position:p,normal:n}=g.attributes
    const count=p.count,colors=new Float32Array(count*3),uv=new Float32Array(count*2)
    const paint=m.color
+   const puppet=/^(body|arm|palm|finger)[123]$/.test(name)
+   // Match maple limbs and the green hands to the stained head meshes.
+   const tone=puppet&&paint.getHex()===0xffe0ac?new T.Color(0xe5b680):
+     puppet&&paint.getHex()===0x73ac9a?new T.Color(0x79937c):paint
    const hand=['finger','palm','cord','joint','forearm','tip'].includes(name)
+   const maple=name==='dream'&&paint.getHex()===0xf1c58c
    const land=name==='harbour'
-   const scale=hand?.61:land?.52:1.92
+   const scale=hand?.61:land?.52:name==='dream'||name==='ridge'?.64:1.92
    for(let i=0;i<count;i++){
      const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
-     const nx=n.getX(i),ny=n.getY(i),nz=n.getZ(i)
+     let nx=n.getX(i),ny=n.getY(i),nz=n.getZ(i)
+     if(maple){
+       // Leave shallow planes on the cheeks without a dark horizontal
+       // seam across both eyes. The jaw still has a hard carved edge.
+       const f=Math.min(.74,Math.max(0,(y+.97)*2.7))
+       nx=nx*(1-f)+.58*x*f
+       ny=ny*(1-f)+(.16+.36*y)*f
+       nz=nz*(1-f)+.86*(z-.11)*f
+       n.setXYZ(i,nx,ny,nz)
+     }
      const sun=Math.max(0,.67*nx+.69*ny+.265*nz)
      const edge=Math.max(0,-.56*nx+.61*ny-.53*nz)
      const near=land?Math.min(1,Math.max(0,(-z-4)/20)):0
      const lit=.91+1.12*sun+.42*edge
      const bounce=Math.max(0,-ny)*.031
-     const k=hand?.82:1
-     colors[3*i]=paint.r*lit*k+.012*sun+.049*edge+bounce*.42+near*.17
-     colors[3*i+1]=paint.g*(lit-.13*sun)*k+.008*sun+.038*edge+bounce+near*.145
-     colors[3*i+2]=paint.b*(lit-.24*sun)*k+.023*edge+bounce+near*.126
+     const k=hand?.82:puppet?.91+.076*Math.sin(9*x+6*z+4*y):1
+     colors[3*i]=tone.r*lit*k+.012*sun+.049*edge+bounce*.42+near*.17
+     colors[3*i+1]=tone.g*(lit-.13*sun)*k+.008*sun+.038*edge+bounce+near*.145
+     colors[3*i+2]=tone.b*(lit-.24*sun)*k+.023*edge+bounce+near*.126
      uv[2*i]=(x+.38*z-.08*y)*scale
      uv[2*i+1]=(y+.62*z+.11*x)*scale
+     if(puppet){
+       uv[2*i]=(x+.53*z-.20*y)*1.38
+       uv[2*i+1]=(y+.34*z+.12*x)*.91
+     }
    }
    g.setAttribute('uv',new T.BufferAttribute(uv,2))
    g.setAttribute('color',new T.BufferAttribute(colors,3))
  }
  function ink(name){
-   const detail=/^(head|arm|body|finger|palm|tip|joint|forearm|rack|harbour|cord|boat|leaf|chest|seal|clasp|night|slip|gate|altar|chime|reply|question|scar|post)/.test(name)
+   const detail=/^(dream|ridge|head|arm|body|finger|palm|tip|joint|forearm|rack|harbour|cord|boat|leaf|chest|seal|clasp|night|slip|gate|altar|chime|reply|question|scar|post)/.test(name)
    return new T.MeshStandardMaterial({
      vertexColors:true,roughness:1,side:T.DoubleSide,
      ...(detail?{map,emissiveMap:wear,emissive:new T.Color(.65,.42,.2)}:{})

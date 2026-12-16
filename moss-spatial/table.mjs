@@ -1,4 +1,5 @@
 // Optional loopback relay for a Debug rehearsal. Never expose Android state or ADB to a client.
+import {briefing} from './briefing.mjs'
 import {createServer} from 'node:http'
 import {execFileSync} from 'node:child_process'
 import {randomBytes,createHmac} from 'node:crypto'
@@ -24,7 +25,7 @@ const choices={
   GRANNY:[1,'银片就在毡下。说出自己为什么缝了十五层，还是只说水凉？','把实情说出来','只说水凉']
 }
 const salt=randomBytes(32)
-export function view(id,{beat,turn,flags,pending='',messages=[]}){
+export function view(id,{beat,turn,flags,pending='',messages=[],notes=[]}){
   const v={name:roles[id],memory:memories[id],line:'听桌上的动静。轮到你时，再开口。'}
   // Only the active player gets an opaque, single-turn response key.
   const c=choices[beat]
@@ -89,7 +90,7 @@ export function view(id,{beat,turn,flags,pending='',messages=[]}){
         [group('私票 · 地方和代价一同封存',['老街 · 不'+work,'果园 · 不'+work,...(consent?['老街 · '+work,'果园 · '+work]:[])])]
     }else if(['COVER','DEPOSE','SEALED','OFFERS','COUNT'].includes(beat))v.line='已封存。等同桌开封。'
   }
-  return v
+  return Object.assign(v,briefing(id,beat,notes[id]))
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
@@ -98,7 +99,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const pkg='studio.duami.moss',origin='http://127.0.0.1:4371'
   const html=readFileSync(new URL('seats.html',import.meta.url))
   const players=new Map([1,2,3].map(id=>[randomBytes(24).toString('hex'),id]))
-  const adb=(...args)=>execFileSync('adb',['-s',serial,'shell',...args],{timeout:2500,encoding:'utf8'})
+  const adb=(...args)=>execFileSync('adb',['-s',serial,'shell',...args],{timeout:2500,encoding:'utf8',stdio:['ignore','pipe','pipe']})
   let last=0,frame
   function state(fresh){
     if(fresh||Date.now()-last>500){
@@ -109,11 +110,31 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
       if(!beat||!Number.isInteger(turn)||!Number.isInteger(flags))throw Error('未入座')
       const pending=xml.match(/name="pending">([123]*)</)?.[1]||''
       const messages=['',...[1,2,3].map(i=>xml.match(new RegExp('name="seat'+i+'">([^<]*)<'))?.[1]||'')]
-      frame={beat,turn,flags,pending,messages};last=Date.now()
+      const session=xml.match(/name="session">([a-f0-9-]+)</)?.[1]
+      const mask=Number(xml.match(/name="mask" value="(\d+)"/)?.[1])
+      const notes=['',...[1,2,3].map(i=>xml.match(new RegExp('name="note'+i+'">([^<]*)<'))?.[1]||'')]
+      frame={beat,turn,flags,pending,messages,notes,session,mask};last=Date.now()
     }
     return frame
   }
-  createServer((req,res)=>{
+  function act(id,op,turn,s){
+    const lock=op.match(/^lock\/(\d{1,4})$/)
+    if(!lock&&!['on','off','yes','no','view'].includes(op))return 404
+    const pick=!!lock||op==='yes'||op==='no'
+    const v=view(id,s)
+    if(pick&&(!v.turn||v.turn!==turn||!!lock!==!!v.form))return 409
+    if(op!=='view'){
+      const cmd='seat:'+id+':'+(lock?'lock:'+s.turn+':'+lock[1]:op+(pick?':'+s.turn:''))
+      const ack=adb('am','broadcast','-a',pkg+'.TEST','-p',pkg,'--es','cmd',cmd)
+      if(!/result=1\b/.test(ack))return pick?409:503
+      last=0
+    }
+    return 200
+  }
+  if(process.argv.includes('--host')){
+    const {host}=await import('./host.mjs')
+    host({state,act,view,html,roles})
+  }else createServer((req,res)=>{
     res.setHeader('Cache-Control','no-store')
     res.setHeader('Referrer-Policy','no-referrer')
     res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'")
@@ -123,18 +144,10 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     const id=players.get(req.headers.authorization?.replace(/^Bearer /,''))
     if(!id)return stop(403)
     const op=req.url.slice(1)
-    const lock=op.match(/^lock\/(\d{1,4})$/)
-    if(req.method!=='POST'||!lock&&!['on','off','yes','no','view'].includes(op))return stop(404)
+    if(req.method!=='POST')return stop(404)
     try{
-      const pick=!!lock||op==='yes'||op==='no'
-      const s=state(pick),v=view(id,s)
-      if(pick&&(!v.turn||v.turn!==req.headers['x-turn']||!!lock!==!!v.form))return stop(409)
-      if(op!=='view'){
-        const cmd='seat:'+id+':'+(lock?'lock:'+s.turn+':'+lock[1]:op+(pick?':'+s.turn:''))
-        const ack=adb('am','broadcast','-a',pkg+'.TEST','-p',pkg,'--es','cmd',cmd)
-        if(!/result=1\b/.test(ack))return stop(pick?409:503)
-        last=0
-      }
+      const status=act(id,op,req.headers['x-turn'],state(op!=='view'))
+      if(status!==200)return stop(status)
       res.writeHead(200,{'Content-Type':'application/json'})
       res.end(JSON.stringify(view(id,state(false))))
     }catch{stop(503)}

@@ -12,8 +12,8 @@ android {
         applicationId = "studio.duami.moss"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.8.1"
+        versionCode = 10
+        versionName = "0.8.2"
         ndk { abiFilters.add("arm64-v8a") }
     }
 

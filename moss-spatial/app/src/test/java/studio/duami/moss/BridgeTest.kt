@@ -32,6 +32,46 @@ class BridgeTest{
             assertEquals(if(help)Beat.EBB else Beat.MOOR,d.beat)
         }
     }
+    @Test fun ringAndKnotFollowRealFingertipsWithoutMovingTheLiftThreshold(){
+        val d=lifted()
+        val ring=hoist(.93f)+V(.118f,0f,-.097f)
+        val left=hand(ring)
+        d.sample(345,listOf(left,hand(loopTip,1,false)))
+        d.sample(389,listOf(left,hand(loopTip,1)))
+        val knot=stretch(.85f)+V(-.043f,.056f,0f)
+        d.sample(439,listOf(left,hand(knot,1)))
+        assertTrue((d.heldPoint(0)!!-ring).length()<.0001f)
+        assertTrue((d.heldPoint(1)!!-knot).length()<.0001f)
+        assertEquals(.93f,d.rope.lift,.001f)
+        assertEquals(.85f,d.rope.tension,.001f)
+        val boat=SkiffMotion()
+        boat.step(d.rope,.93f,.85f,0f,0f,.016f)
+        assertEquals(d.heldPoint(0),boat.ring)
+        assertEquals(d.heldPoint(1),boat.knot)
+        d.pause()
+        assertNull(d.rope.ring);assertNull(d.rope.knot)
+    }
+    @Test fun tensionTipsTheSternThenItSettlesAtAllRefreshRates(){
+        for(rate in listOf(20,60,90)){
+            val rig=SkiffMotion()
+            val m=Mooring()
+            repeat(rate){rig.step(m,1f,1f,0f,0f,1f/rate)}
+            assertEquals(-.15f,rig.swing.x,.01f)
+            assertEquals(.115f,rig.swing.z,.01f)
+            repeat(rate*2){rig.step(m,0f,0f,0f,0f,1f/rate)}
+            assertTrue(rig.swing.length()<.001f)
+            assertTrue((rig.ring-handle).length()<.001f)
+        }
+    }
+    @Test fun shawlFollowsTheHandAndLetsGoAfterAnInterruption(){
+        val shawl=ShawlMotion()
+        repeat(9){shawl.step(Beat.CRADLE,2f,1f/60)}
+        assertTrue(shawl.tuck>.4f && shawl.cloth==0f)
+        repeat(60){shawl.step(Beat.SISTER,2f,1f/60)}
+        assertTrue(shawl.cloth>.95f)
+        repeat(90){shawl.step(Beat.TOLD,1f,1f/60)}
+        assertTrue(shawl.cloth<.01f && shawl.tuck<.01f)
+    }
     @Test fun unstableBoatWrongDirectionAndMissingSamplesCannotOpenKnot(){
         for(mode in 0..4){
             val d=lifted()

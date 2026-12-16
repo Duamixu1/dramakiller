@@ -1,0 +1,7 @@
+{
+  "name": "moss-spatial-playtest",
+  "private": true,
+  "type": "module",
+  "scripts": { "table": "node table.mjs --host" },
+  "dependencies": { "qrcode": "1.5.4" }
+}
