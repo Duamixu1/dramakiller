@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>干掉的手印 · 群山的乳名 · PICO</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/pico/style.css">
+<script type="importmap">{"imports":{"three":"/dock/three.module.js"}}</script>
+<script src="/soundscape.js" defer></script>
+</head>
+<body>
+<canvas id="world" aria-label="小满眼前的春祭码头，拖动环顾，点击红圈查证"></canvas>
+<header>
+<a href="/">群山的乳名</a><small>第一幕　干掉的手印</small>
+<button id="audio" aria-label="环境声"></button>
+<button id="enter" disabled>检测头显…</button>
+</header>
+<section id="guide" hidden>在 PICO 浏览器进入沉浸模式。启用手部追踪后，伸出食指擦印，捏住票根翻看。手柄可对准册子或桌牌按扳机。<p id="why"></p></section>
+<main>
+<div aria-live="polite"><strong id="name">春祭码头</strong><p id="line">潮声渐近……</p></div>
+<div id="options"></div>
+</main>
+<script type="module" src="/pico/main.js"></script>
+</body></html>

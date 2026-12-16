@@ -210,7 +210,7 @@ export function pinch(p,skin=0xeabb80,outstretched=false){
    index.rotation.x=-(1-pressure)*.36
  }}
 }
-export function createLedger(p){
+export function createLedger(p,{twoSidedTicket=false}={}){
  const book=group(p,0,0,.84),right=group(book),lid=group(book,0,.167,0)
  const left=group(lid,0,-.167,0),over=group(lid,0,-.116,0)
  over.rotation.z=PI
@@ -237,7 +237,22 @@ export function createLedger(p){
  }
  const pos=seal.geometry.attributes.position,orig=pos.array.slice()
  const stub=group(book)
- paper(stub,0,0,0,w,u,tail(),-1)
+ const ticket=paper(stub,0,0,0,w,u,tail(),-1)
+ if(twoSidedTicket){
+   ticket.material.side=T.FrontSide
+   const reverse=deckle('#ead3a1',1024,351,(c,W,H)=>{
+     c.translate(W,0);c.scale(-1,1)
+     frame(c,W,H,'#84613e')
+     label(c,'冬七',215,160,103,'#775533')
+     for(let i=0;i<3;i++){
+       const y=92+i*77
+       stroke(c,'M395 '+y+' q115 -62 248 0 t295 0','#52867b',7)
+     }
+   })
+   reverse.side=T.BackSide
+   const back=new T.Mesh(ticket.geometry,reverse)
+   back.position.y=-.003;stub.add(back)
+ }
  const old=group(book)
  paper(old,0,0,0,1.039,1.178,blank())
  for(let i=0;i<4;i++){
@@ -273,7 +288,7 @@ export function createLedger(p){
    slot:()=>at(cx,.206,split-u*.5),
    blank:()=>old.localToWorld(new T.Vector3(-.14,.009,.14))
  }
- function tick({give,turn,pull,slide,join,peel,drag,step,verified,rub,progress}){
+ function tick({give,turn,pull,slide,join,peel,drag,step,verified,rub,progress,direct=false}){
    book.position.set(mix(-1.117,-.523,give)+turn*.51,0,mix(-.011,.691,give)+turn*.114)
    book.rotation.y=mix(.202,-.07,give)+turn*.041
    closeShadow.position.x=cos(turn*PI)*.284+.297
@@ -281,7 +296,7 @@ export function createLedger(p){
    // Turn the entire stack around the top edge of its binding.
    lid.rotation.z=(turn-1)*PI
    scrap.visible=blue.visible=base.visible=spot.visible=turn>.04
-   finger.visible=touchShadow.visible=rub>0&&rub<1
+   finger.visible=touchShadow.visible=!direct&&rub>0&&rub<1
    if(finger.visible){
      const press=ease(clamp(rub/.36))*ease(clamp((1-rub)/.33))
      const along=ease(clamp((rub-.33)/.36))
@@ -297,6 +312,7 @@ export function createLedger(p){
    notch.visible=step==='fit'
    const x=drag?drag.x:mix(-1.99,-.638,pull),z=drag?drag.z:mix(.987,.218,pull)
    stub.position.set(mix(x,slot.x,join),mix(.218+(drag?.041:0)+sin(PI*pull)*.293,.16,join)+sin(join*PI)*.153,mix(z,slot.z,join))
+   stub.rotation.z=0
    stub.rotation.y=drag?0:mix(.234,-.141,pull)*(1-join)
    stub.rotation.x=sin(PI*pull)*.41
    if(verified&&!inscribed){
@@ -324,6 +340,8 @@ export function createLedger(p){
    }
    scrap.position.x=-.365*peel;scrap.rotation.y=peel*.256
    grasp.root.visible=false
+   closeShadow.visible=!direct
+   if(direct)return
    const hold=(k,inTime=.17,outTime=.21)=>ease(clamp(k/inTime))*ease(clamp((1-k)/outTime))
    if(drag||step==='joined'&&join<1){
      reach(stub,-.403,0,.162,-.76,drag&&join<.55?1:hold(join),-1)
@@ -340,5 +358,5 @@ export function createLedger(p){
      reach(old,.316,0,.546,.742,hold(slide,.17,.162))
    }
  }
- return {book,stub,slot,targets,tick}
+ return {book,stub,old,slot,targets,tick}
 }

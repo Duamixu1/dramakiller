@@ -3,7 +3,7 @@ import {v,mix,clamp,ease,sin} from './studio.js'
 import {cast,performanceFor} from './cast.js'
 import {harbour} from './coast.js'
 import {createLedger} from './ledger.js'
-import {play} from './play.js'
+import {play,setPose} from './play.js'
 const $=q=>document.querySelector(q)
 const canvas=$('#world'),dialog=$('dialog'),point=$('#point'),actions=$('#actions'),line=$('#line')
 const still=matchMedia('(prefers-reduced-motion:reduce)')
@@ -89,16 +89,6 @@ function shot(key,info=beat,age=0){
    else bz+=side*.165
  }
  return [x,y,z,bx,by,bz,f]
-}
-function setPose(info){
- const key=info.key
- const vals={
-   give:!['dock','away'].includes(key),turn:!['closed','dock','away'].includes(key),
-   pull:!['closed','dock','away','stamp','dry'].includes(key),
-   slide:['blank','fit','joined','revealed','confront','key','girl','end','review'].includes(key),
-   join:key==='joined'||!!info.verified,peel:!!info.verified
- }
- return Object.fromEntries(Object.entries(vals).map(([k,on])=>[k,Number(on)]))
 }
 function frameData(now){
  const {at,start,goal,origin,from,ms}=transition

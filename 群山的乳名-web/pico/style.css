@@ -1,0 +1,35 @@
+@font-face{font-family:WenKai;src:url(/fonts/wenkai.woff2)}
+@font-face{font-family:Brush;src:url(/fonts/brush.woff2)}
+*{box-sizing:border-box}
+body{margin:0;background:#143e38;color:#fff1c8;font:19px/1.55 WenKai,Kaiti SC,serif;overflow:hidden}
+#world,body::after{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+body::after{content:'';pointer-events:none;background:linear-gradient(#172c2757,transparent 15%,transparent 65%,#041d1ce8 100%)}
+button,a{color:inherit;cursor:pointer;text-decoration:none}
+button{border:none;border-radius:3px;font:inherit;background:#103b37ed;padding:10px 16px}
+button:hover,button:focus-visible{background:#6a391f;outline:2px solid #f6d8a0}
+button:disabled{cursor:wait;opacity:.7}
+header,main,#guide{position:fixed;z-index:1;left:4%;right:4%;display:flex;align-items:center;gap:13px}
+header{top:max(18px,env(safe-area-inset-top));text-shadow:0 2px 6px #271809}
+header a{font:32px Brush}
+header small{background:#113732c7;padding:5px 12px;border-left:3px solid #da5328}
+header button{font-size:16px}
+#audio{margin-left:auto}
+#enter.ready,#options button:first-child{background:#ad3719;clip-path:polygon(1% 1%,100% 0,99% 98%,0 100%)}
+#guide{left:auto;width:min(92%,23em);display:block;top:86px;padding:20px;background:#0e342fee;font-size:17px}
+#why{color:#ffc986;margin:8px 0 0}
+main{bottom:max(4%,env(safe-area-inset-bottom));justify-content:space-between;align-items:flex-end}
+main>div:first-child{text-shadow:0 2px 3px #12211d;max-width:27em}
+main strong{font:27px Brush;color:#ffdaa0}
+main strong:before{content:'';display:inline-block;width:25px;border-top:4px solid #df5022;vertical-align:middle;margin-right:9px;transform:rotate(-6deg)}
+#line{margin:4px 0 0;font-size:22px;text-wrap:pretty}
+#options{display:flex;gap:9px;flex-wrap:wrap;justify-content:flex-end}
+#options button{white-space:nowrap}
+[hidden],body.immersed>:is(header,main,#guide),body.immersed::after{display:none!important}
+@media(max-width:850px),(max-aspect-ratio:1/1){
+ header{gap:5px}header a{font-size:24px}header small{display:none}
+ header button{padding:8px 10px;font-size:15px}
+ main{display:block}#line{font-size:18px}
+ #options{justify-content:start;gap:6px;margin-top:12px}
+ #options button{font-size:16px;padding:10px 12px}
+ body::after{background:linear-gradient(#152f2866,transparent 17%,transparent 56%,#041e1efc 93%)}
+}

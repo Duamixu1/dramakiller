@@ -1,8 +1,6 @@
 // A solo seat in the same room service. Only staging and camera live in this module.
 // Keep the four-player tab's return token and its private drafts out of this path.
-const slot='lishan.harbour',page='lishan.harbour.beat'
 const names=['小满','槐婆婆','蓼蓼','砾生']
-const read=()=>JSON.parse(sessionStorage.getItem(slot)||'null')
 async function send(op,data){
  const res=await fetch('/room',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({op,...data}),signal:AbortSignal.timeout(6500)})
@@ -11,7 +9,19 @@ async function send(op,data){
  if(!state.solo||state.me!==0)throw Error('座位不符，请重新入场。')
  return state
 }
-export function play(render,fail){
+export function setPose(info){
+ const key=info.key
+ const vals={
+   give:!['dock','away'].includes(key),turn:!['closed','dock','away'].includes(key),
+   pull:!['closed','dock','away','stamp','dry'].includes(key),
+   slide:['blank','fit','joined','revealed','confront','key','girl','end','review'].includes(key),
+   join:key==='joined'||!!info.verified,peel:!!info.verified
+ }
+ return Object.fromEntries(Object.entries(vals).map(([k,on])=>[k,Number(on)]))
+}
+export function play(render,fail,slot='lishan.harbour'){
+ const page=slot+'.beat'
+ const read=()=>JSON.parse(sessionStorage.getItem(slot)||'null')
  let state,beat='dock',busy=false,road
  const call=async(op,args={})=>{
    const {token,code,stage}=state||{}

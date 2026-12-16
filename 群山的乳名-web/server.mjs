@@ -51,6 +51,9 @@ files['/dock/table.css']=['dock/table.css','text/css']
 files['/dock/style.css']=['dock/style.css','text/css']
 files['/dock/paths.css']=['dock/paths.css','text/css']
 files['/walk']=['dock/walk.html','text/html']
+files['/pico']=['pico/index.html','text/html']
+files['/pico/style.css']=['pico/style.css','text/css']
+for(const name of ['main','space','card'])files['/pico/'+name+'.js']=['pico/'+name+'.js','text/javascript']
 for(const module of ['main','studio','cast','coast','ledger','play','chapters','stages','mountain','table','ink','acts','paths','walk']){
  files['/dock/'+module+'.js']=['dock/'+module+'.js','text/javascript']
 }

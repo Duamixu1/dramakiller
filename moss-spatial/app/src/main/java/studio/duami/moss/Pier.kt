@@ -1,0 +1,607 @@
+package studio.duami.moss
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.SoundPool
+import android.os.SystemClock
+import android.util.Log
+import androidx.compose.runtime.*
+import com.pico.spatial.core.ecs.*
+import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.math.*
+import com.pico.spatial.tracking.hand.*
+import com.pico.spatial.tracking.hand.HandJoint.Index.*
+import kotlin.math.*
+
+internal fun Vector3.v()=V(x,y,z)
+private fun group()=Entity().apply{components.set(TransformComponent())}
+internal fun Entity.at(p:V,q:Q=Q(),s:Float=1f,sy:Float=s,sz:Float=s){
+    val tr=components[TransformComponent::class.java]?:TransformComponent().also{components.set(it)}
+    tr.setPosition(Vector3(p.x,p.y,p.z))
+    tr.setQuaternion(Quat(q.x,q.y,q.z,q.w))
+    tr.setScaleVector(Vector3(s,sy,sz))
+}
+
+// Keep the local cast assigned across stage exits, never across process restarts.
+private var seats by mutableStateOf(0)
+internal class Pier(ctx:Context,private val trial:Boolean=false,private val lastTrial:Boolean=false,private val wholeTrial:Boolean=false){
+    private val sounds=SoundPool.Builder().setMaxStreams(8).setAudioAttributes(
+        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
+    private val voices=ctx.assets.list("").orEmpty().filter{it.startsWith("voice-")&&it.endsWith(".wav")}.map{it.removeSuffix(".wav")}
+    private val cues=(listOf("wood","paper","star","clink","water","crack","bronze","hush","sneeze","throb","hawser","ebb",
+        "air","inside","depart","rootbell","bud","felt","press","pipfall","splitpear","surf","castoff")+voices).associateWith{name->
+        ctx.assets.openFd("$name.wav").use{sounds.load(it,1)}
+    }
+    private var voice=0
+    private fun cue(name:String,x:Float=0f){
+        val pan=x.coerceIn(-1f,1f)*.23f
+        val audio=cues[name]?:return
+        val stream=sounds.play(audio,.59f-pan,.59f+pan,if(name in voices)2 else 1,0,1f)
+        if(name in voices)voice=stream
+        if(key>=Beat.RISE)Log.i(TAG,"cue=$name stream=$stream")
+    }
+    fun close(){cancel();sounds.release()}
+    private val prefs=ctx.getSharedPreferences("dry_print",0)
+    private val relay=if(ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE!=0)
+        ctx.getSharedPreferences("seated",0) else null
+    // Chapter rehearsal is ephemeral. A played crossing always uses the real decisions.
+    // The stand-alone last tide starts with a kept orchard pact, a permitted
+    // song, letters on the table and no previous offer to lend a wrist.
+    private val desk=if(wholeTrial)Desk()
+        else if(lastTrial)Desk(Beat.WISH,2097152 or 524288 or 131072 or 65536 or 32768 or 16384 or 2048 or 256 or 128 or 16 or 3)
+        else if(trial)Desk(Beat.CROSSING,32768 or 16384 or 2048 or 256 or 16 or 128 or 3)
+        else Desk(resumeAt(Beat.entries.firstOrNull{it.name==prefs.getString("beat","")}?:Beat.OFFER),prefs.getInt("clues",0),prefs.getString("ledger","").orEmpty())
+    private val council get()=desk.council
+    private var pending by mutableStateOf(emptyList<Int>())
+    private val waitingFor get()=pending.firstOrNull{seats and (1 shl it)!=0}
+    val options get()=council.options(key)
+    private fun persist(){
+        fun save(book:android.content.SharedPreferences){
+            val edit=book.edit().putString("beat",key.name).putInt("turn",rev).putInt("clues",desk.found)
+            if(book===relay){
+                edit.putString("pending",pending.joinToString(""))
+                for(i in 1..3)edit.putString("seat$i",if(key.finale)council.message(key,i) else "")
+            }else edit.putString("ledger",council.save())
+            edit.apply()
+        }
+        pending=council.pending(key)
+        if(!trial&&!lastTrial&&!wholeTrial)save(prefs)
+        relay?.let{save(it)}
+    }
+    private lateinit var hollow:RootStage
+    private lateinit var boats:TideStage
+    private var roomSound=0
+    private var fadingAir=0
+    private var accent=0
+    private var rootCue=""
+    private lateinit var altar:Altar
+    private lateinit var bridge:BridgeStage
+    private var heartbeat=0
+    private var secured=false
+    private var tug=false
+    var remaining by mutableStateOf(55)
+    var raising by mutableStateOf(false)
+    var sneezed by mutableStateOf(false)
+        private set
+    val caption get()=if(key==Beat.CHANT)chantText(55-remaining) else if(key.finale)council.caption(key) else key.line
+    private var rev=max(prefs.getInt("turn",0),relay?.getInt("turn",0)?:0)+1
+    private val inPrivate get()=key in Beat.INVITE..Beat.CONFIDE||key in Beat.RECONSIDER..Beat.BROKE||key==Beat.DISTANCE||key==Beat.FAITH||key==Beat.OATH||key==Beat.HOLDWORD
+    val waiting get()=waitingFor!=null||desk.witness!=0&&seats and (1 shl desk.witness)!=0
+    private var handHint by mutableStateOf("")
+    val alternative get()=when{
+        (trial||lastTrial)&&key==Beat.CROSSING->null
+        key==Beat.WARN||key==Beat.DROP->"重新考虑"
+        key==Beat.STAMP->"重写两案"
+        key==Beat.HIDE&&desk.pact!=null->"看左手"
+        else->key.alternate
+    }
+    val aside get()=when(key){
+        Beat.WISH->"重听回答"
+        Beat.LEAF->"公开试吹"
+        Beat.BARGAIN->"不许诺"
+        Beat.RESULT->"从头重演"
+        Beat.CROSSING->"重看退潮"
+        Beat.FIRST->if(desk.songPact)"先问春歌" else null
+        else->null
+    }
+    val hint get()=when{
+        waitingFor!=null->"等"+listOf("小满","槐婆婆","蓼蓼","砾生")[waitingFor!!]+"封存 · 已收 ${4-pending.size}/4"
+        key.finale&&key.physical&&held->handHint
+        key.finale->council.hint(key)
+        waiting->"等同桌的"+listOf("小满","槐婆婆","蓼蓼","砾生")[desk.witness]+"答复"
+        key.roots&&key.physical->handHint
+        key==Beat.FIRST&&desk.songPact->"你答应先替蓼蓼问春歌。也可以改口"
+        key==Beat.BRACE->if(desk.lend)"你已答应今夜借腕，砾生在等你点头" else "你没有答应借腕，孩子还攥着他的手"
+        key==Beat.WISH->(if(desk.askedSong)"为孩子留了春歌" else if(desk.askedGirl)"替孩子问了今夜" else "先问了信")+"  ·  "+(if(desk.letters)"信已交出" else "信还在奶奶手里")
+        key==Beat.JOIN&&held->handHint
+        key.bridge&&handHint.isNotEmpty()->handHint
+        key==Beat.FERRY->(if(desk.lend)"你已答应今夜借腕" else "你没有许下新约")+"  ·  "+(if(desk.exposed)"原约已当众揭开" else if(desk.position==desk.backing)"你们上回站在同一边" else "你们上回各保一边")
+        key==Beat.CROSSING->(if(desk.lend)"今夜借腕" else "未许新约")+"  ·  "+(if(desk.helper)"砾生接船" else "独自托船")+"  ·  "+(if(desk.told)"婆婆坦白" else "婆婆仍未说实话")
+        key==Beat.CONFIDE->"私话  ·  你答应保"+desk.pact+"，别说出她去过禁园"
+        key==Beat.EXPOSE->"原约保"+desk.pact+"，小满改保"+desk.position+"。蓼蓼承认进过禁园"
+        key==Beat.STANCE&&desk.pact!=null->"你答应保"+desk.pact+"。公开表态会被记住，最后一潮再投票"
+        key==Beat.RESULT->"你选"+desk.position+"  ·  砾生选"+desk.backing+"  ·  "+
+            when(desk.pact){null->"未许诺";desk.position->"与蓼蓼同约";else->(if(desk.exposed)"蓼蓼公开原约" else "改口，原约")+"保"+desk.pact}
+        else->key.guide
+    }
+    private val watch=group()
+    private lateinit var pool:PoolStage
+    val action get()=when(key){
+        Beat.MAIL,Beat.MISSING,Beat.GIRL->if(desk.songPact&&!desk.answered)"看向蓼蓼" else key.action
+        Beat.SISTER->if(desk.seenBridge)"回看证词" else key.action
+        Beat.WITNESS->if(desk.reviewing)"回看时辰" else if(desk.entrusted)"对照钥匙" else "问奶奶谁锁的匣"
+        Beat.TRUST->if(desk.witnessed)"对照灯影" else "问蓼蓼看见了谁"
+        else->key.action
+    }
+    private val emu=android.os.Build.MODEL=="swan_oversea_arm64"
+    val root=group()
+    private val scene=group()
+    private val rack=group()
+    private val pages=group()
+    private val models=mutableMapOf<String,Entity>()
+    private val heads=List(3){group()}
+    private val actors=List(3){Acting(it+1)}
+    private lateinit var pivots:List<List<Float>>
+    private var centre=V()
+    private var face=Q()
+    private val pier=if(emu)V(0f,-.51f,-1.105f) else V(0f,-.405f,-.865f)
+    private val incline=if(emu)rx(.29f) else Q()
+    private val base=V(0f,.51f,2.12f)
+    private val tilt=rx(.48f)
+    private val scale=.20f
+    var head:V?=null
+    var heading=0f
+    var centered=false
+    var ready by mutableStateOf(false)
+    var failure by mutableStateOf(false)
+    var key by mutableStateOf(desk.beat)
+    var held by mutableStateOf(false)
+    var snapped by mutableStateOf(false)
+    var demo by mutableStateOf(false)
+    var back by mutableStateOf(false)
+    private var motion:Motion?=null
+    private var t=0f
+    private var age=0f
+    private var last=0L
+    private var fold=desk.turn
+    private var pull=desk.give
+    private var peel=desk.peel
+    private val bendsAtRelease=FloatArray(8){stripAngle(peel,it)}
+    private var side=-1
+    private var lastFace=false
+    private val hands=List(2){group()}
+    private lateinit var carved:List<CarvedHand>
+    private lateinit var ticketShade:Entity
+    private lateinit var foldShade:Entity
+    private lateinit var bands:List<Entity>
+    private val shadows=mutableListOf<Entity>()
+    private val templates=setOf("finger","palm","joint","cord","forearm","tip","shade","glow","petal","rib","mote","buttress")
+    private fun instance(name:String,parent:Entity):Entity{
+        val e=requireNotNull(obj(name).clone(Entity.CloneOptions(true,true)))
+        parent.addChild(e)
+        return e
+    }
+    private val knuckles=listOf(INDEX_PROXIMAL,MIDDLE_PROXIMAL,RING_PROXIMAL,LITTLE_PROXIMAL)
+    private val bends=listOf(INDEX_INTERMEDIATE,MIDDLE_INTERMEDIATE,RING_INTERMEDIATE,LITTLE_INTERMEDIATE)
+    private val tips=listOf(INDEX_TIP,MIDDLE_TIP,RING_TIP,LITTLE_TIP)
+    private val measured=arrayOfNulls<List<V>>(2)
+    private fun obj(name:String)=models.getValue(name)
+    suspend fun build(c:Context,panel:Entity?){
+        root.addChild(scene);scene.at(incline*pier,incline,s=scale)
+        scene.addChild(rack);rack.at(base,tilt,UNIT/scale)
+        rack.addChild(pages)
+        rack.addChild(watch)
+        pivots=c.assets.open("pivots.txt").bufferedReader().useLines{lines->lines.map{row->row.split(' ').map{it.toFloat()}}.toList()}
+        for(i in 0..2)scene.addChild(heads[i])
+        panel?.let{
+            root.addChild(it)
+            if(emu)it.at(V(0f,.272f,-.85f),rx(.26f),1.02f)
+            else it.at(V(0f,.14f,-1.03f),rx(.10f),1.12f)
+        }
+        for(file in c.assets.list("").orEmpty().filter{it.endsWith(".glb")}){
+            val e=c.assets.openFd(file).use{Entity.loadSuspend(it,ModelFormat.GLTF)}
+            val name=file.removeSuffix(".glb")
+            models[name]=e
+            if(name in templates)continue
+            val parent=when{
+                name in RootStage.props->rack
+                name in TideStage.props->rack
+                name in BridgeStage.props->rack
+                name in Altar.props->rack
+                name in PoolStage.props->watch
+                listOf("head","eyes","mouth","brows","white","leaf").any{name.startsWith(it)}->heads[name.last().digitToInt()-1]
+                name.startsWith("strip")||name in listOf("book","cover","ticket","blank","halo","marks")->pages
+                name=="rack"->rack
+                else->scene
+            }
+            parent.addChild(e)
+        }
+        carved=hands.mapIndexed{i,hand->
+            rack.addChild(hand);hand.enabled=false
+            CarvedHand(i){instance(it,hand)}
+        }
+        ticketShade=instance("shade",pages)
+        foldShade=instance("shade",pages)
+        pool=PoolStage(models,watch,instance("glow",watch),instance("shade",watch),
+            instance("glow",scene),instance("glow",scene),instance("glow",scene))
+        altar=Altar(models,instance("glow",rack),instance("shade",rack),instance("shade",rack),
+            List(24){instance("petal",scene)},List(3){instance("glow",scene)})
+        bridge=BridgeStage(models,instance("glow",rack),instance("glow",rack),instance("shade",rack),
+            instance("glow",scene),instance("strand",rack))
+        hollow=RootStage(models,List(3){instance("rib",scene)},List(33){instance("mote",scene)},
+            List(12){instance("glow",if(it==3||it==4)scene else rack)},instance("shade",rack),
+            List(2){instance("buttress",scene)})
+        boats=TideStage(models,List(4){instance("pip",rack)},List(2){instance("glow",rack)},
+            instance("shade",rack),List(21){instance("petal",scene)})
+        bands=List(8){obj(if(it==0)"strip" else "strip$it")}
+        for(p in listOf(V(-1.6f,.01f,-.36f),V(1.71f,.01f,-.385f),V(.02f,.012f,2.15f))){
+            val dark=instance("shade",scene)
+            dark.at(p,s=if(p.z>0)1.83f else 1.01f,sy=1f,sz=if(p.z>0)1.09f else .65f)
+            shadows.add(dark)
+        }
+        obj("blank").at(V(-.598f,.168f,.01f))
+        obj("stand").at(V(0f,0f,base.z))
+        obj("marks").at(desk.socket.copy(y=.165f))
+        obj("halo").at(desk.ink)
+        center()
+        if(key.altar||key.bridge||key.roots||key.finale)startRite()
+        persist()
+        draw(0f)
+        Log.i(TAG,"ready native models="+models.size+" beat="+key)
+    }
+    fun center(){
+        centre=head?:V(0f,1.5f,0f)
+        face=ry(heading);centered=head!=null
+        root.at(centre,face)
+        cancel()
+    }
+    fun cancel(){
+        desk.pause();motion=null;demo=false;last=0;measured.fill(null)
+        hands.forEach{it.enabled=false}
+    }
+    // Invert the complete placement used by the visible book stand.
+    private fun local(p:Vector3)=tilt.inv()*(incline.inv()*(face.inv()*(p.v()-centre))-pier-base*scale)*(1f/UNIT)
+    fun hand(p:HandPose?,id:Int,strength:Float):Hand?{
+        if(demo||!ready||p==null||p.handJoints.size<26)return null
+        fun at(index:HandJoint.Index)=p.joint(index).position
+        val w=p.joint(HandJoint.Index.WRIST)
+        val r=w.rotation
+        val a=at(HandJoint.Index.INDEX_TIP)
+        val b=at(HandJoint.Index.THUMB_TIP)
+        if(!listOf(a,b,w.position).all{it.v().length()>.001f}||!r.isFinite())return null
+        val q=tilt.inv()*incline.inv()*face.inv()*Q(r.x,r.y,r.z,r.w).unit()
+        val h=Hand(id,local(a),local(b),local(w.position),q,strength)
+        if((h.index-h.wrist).length()>1.7f||(h.thumb-h.wrist).length()>1.7f)return null
+        val points=(knuckles+bends+listOf(INDEX_DISTAL,MIDDLE_DISTAL,RING_DISTAL,LITTLE_DISTAL)+
+            tips+listOf(THUMB_METACARPAL,THUMB_PROXIMAL,THUMB_DISTAL)).map{local(at(it))}
+        measured[id]=points.takeIf{ps->ps.all{(it-h.wrist).length()<1.7f}}
+        return h.copy(joints=measured[id])
+    }
+    fun track(samples:List<Hand>){
+        if(!ready||demo||!centered)return
+        feed(samples)
+    }
+    private fun feed(samples:List<Hand>,stamp:Long=SystemClock.uptimeMillis()){
+        last=stamp
+        desk.sample(last,samples,SystemClock.uptimeMillis())
+        for(i in 0..1){
+            val h=samples.firstOrNull{it.side==i}
+            hands[i].enabled=h!=null
+            if(h!=null)carved[i].draw(h,h.joints,desk,motion?.key)
+        }
+        sync()
+    }
+
+    // Only the Debug receiver accepts seat commands. Acknowledge after validating
+    // the actual current turn even if the companion is reading an old snapshot.
+    fun seat(cmd:String):Boolean{
+        if(!ready)return false
+        val args=cmd.split(':')
+        val id=args.getOrNull(1)?.toIntOrNull()?:return false
+        if(id !in 1..3)return false
+        val mask=1 shl id
+        when(args.getOrNull(2)){
+            "on"->{
+                seats=seats or mask
+                if(inPrivate&&voice!=0){sounds.stop(voice);voice=0}
+            }
+            "off"->seats=seats and mask.inv()
+            "lock"->{
+                if(seats and mask==0||args.getOrNull(3)!=rev.toString())return false
+                if(!council.submit(key,id,args.getOrNull(4)?.toIntOrNull()?:return false))return false
+                persist();cue("paper",if(id==1)-.78f else .61f)
+            }
+            "yes","no"->{
+                if(!waiting||id!=desk.witness||args.getOrNull(3)!=rev.toString())return false
+                desk.advance(decision=args[2]=="yes");sync()
+            }
+            else->return false
+        }
+        return true
+    }
+    fun command(cmd:String){
+        if(!ready)return
+        if(cmd=="center"){center();return}
+        if(waiting){
+            if(cmd=="fallback")seats=seats and (1 shl (waitingFor?:desk.witness)).inv()
+            return
+        }
+        if(key==Beat.CHANT&&motion?.key==Beat.DAWN&&cmd=="do")cancel()
+        if(demo||desk.holding)return
+        if(key.timed&&key!=Beat.CHANT)return
+        if(key==Beat.CHANT){
+            val now=SystemClock.uptimeMillis()
+            desk.clock(now)
+            if(desk.beat!=key){sync();return}
+            if(cmd=="do"&&desk.rite.deadline-now<820){
+                cancel();motion=Motion(key);demo=true
+                desk.advance(true);sync();return
+            }
+        }
+        if(cmd.startsWith("pick:")&&options.isNotEmpty()){
+            val pick=cmd.substringAfter(':').toIntOrNull()?:return
+            if(pick in options.indices)desk.advance(pick=pick)
+        }
+        else if(cmd=="ask"&&alternative!=null)desk.advance(true)
+        else if(cmd=="decline"&&aside!=null)desk.advance(decline=true)
+        else if(cmd=="do"){
+            if(key.physical){
+                cancel();motion=Motion(key,if(key.finale)council.orchardPick else if(key.roots)desk.braced else desk.helper);demo=true
+                if(key==Beat.JOIN)desk.leaves.blades.forEach{it.p=it.home;it.q=it.rest}
+            }else desk.advance()
+        }
+        sync()
+    }
+    private fun startRite(){
+        desk.rite.enter(key,SystemClock.uptimeMillis())
+        if(voice!=0){sounds.stop(voice);voice=0}
+        raising=false
+        rootCue="";accent=0
+        if(key==Beat.DESCEND){cue("depart",-1f);cue("inside",.98f)}
+        if(fadingAir!=0){sounds.stop(fadingAir);fadingAir=0}
+        if(key==Beat.SHORE){fadingAir=roomSound;roomSound=0}
+        if(!key.roots&&!key.finale&&roomSound!=0){sounds.stop(roomSound);roomSound=0}
+        if(key.finale&&roomSound==0){
+            val level=if(key==Beat.SHORE)0f else 1f
+            roomSound=sounds.play(cues.getValue("surf"),.53f*level,.41f*level,1,-1,1f)
+            Log.i(TAG,"cue=surf stream=$roomSound")
+        }else if(key.finale)sounds.setVolume(roomSound,.53f,.41f)
+        when(key){
+            Beat.SHORE->cue("ebb",-.58f)
+            Beat.SEALED->cue("paper")
+            Beat.PAGEOPEN,Beat.ECHOOPEN,Beat.TERMS->cue("paper")
+            Beat.COUNT->cue("pipfall",if(council.orchardPick).96f else -.96f)
+            Beat.ISLAND,Beat.LANE->cue("castoff",if(council.orchard).77f else -.77f)
+            Beat.WRIST->if(council.deed(0))cue("throb")
+            Beat.LETTEREND->if(council.deed(1))cue("paper",-.6f)
+            Beat.SONGEND->if(council.song)cue("star")
+            Beat.SCHOOL->if(council.deed(3))cue("wood",.68f)
+            Beat.BITE->cue("splitpear")
+            else->Unit
+        }
+        if(key.roots&&key!=Beat.DESCEND&&roomSound==0){
+            roomSound=sounds.play(cues.getValue("air"),.42f,.56f,1,-1,1f)
+            Log.i(TAG,"cue=air stream=$roomSound")
+        }
+        if(key==Beat.LETTERS)cue("paper",-.74f)
+        if(key==Beat.RING)return  // The clapper must cross the mouth before it strikes.
+        if(key.roots&&key.physical)handHint=desk.ear.hint(key,desk.braced)
+        if(key==Beat.STAIRS||key==Beat.EBB)cue("ebb")
+        if(key==Beat.PULSE)cue("clink")
+        if(seats!=0&&inPrivate)return
+        when(key){
+            Beat.RISE->cue("water")
+            Beat.CHANT->{remaining=55;cue("bronze",.5f);cue("voice-chant",-.55f)}
+            Beat.CUT->{cue("hush",-.55f);cue("voice-stop")}
+            Beat.ECHO,Beat.AGAIN,Beat.ONCE->{sneezed=false;cue("voice-answer",if(key==Beat.ECHO)-.88f else .31f)}
+            Beat.CAUGHT->cue("voice-caught")
+            Beat.HEARD->cue("voice-heard")
+            Beat.LEAF->cue("paper")
+            Beat.PAST->{cue("star");cue("voice-past",-.32f)}
+            else->if(key>Beat.LEAF){
+                val name=if(key in Beat.WRIST..Beat.SCHOOL)"shore"+caption.hashCode().toUInt().toString(16) else key.name.lowercase()
+                cue("voice-"+name,when(key.actor){1->-.56f;2->.06f;3->.62f;else->0f})
+            }
+        }
+    }
+    private fun sync(){
+        if(!snapped&&desk.aligned)cue("star",desk.socket.x)
+        if(side!=desk.owner&&desk.holding)cue(when(key){
+            Beat.LOCK,Beat.SIGHT->"clink"
+            Beat.OFFER,Beat.WAX->"wood"
+            else->"paper"
+        },if(desk.owner==0)-.6f else .6f)
+        if(desk.beat==Beat.JOIN){
+            if(desk.leaves.count>0&&!held)cue("paper")
+            if(desk.leaves.ready&&!snapped)cue("clink")
+            handHint=desk.leaves.hint
+        }
+        if(desk.beat.bridge){
+            val m=desk.rope
+            if(m.stable&&!secured)cue("wood",-.57f)
+            if(m.unfolding&&!tug)cue(if(desk.beat==Beat.FELT)"paper" else "hawser",.42f)
+            secured=m.stable;tug=m.unfolding
+            val beats=if(!m.listening)0 else if(m.contact<.66f)1 else 2
+            if(beats>heartbeat)cue("throb")
+            heartbeat=beats
+            handHint=when{
+                m.busy||m.latched->m.hint
+                desk.beat==Beat.SISTER&&desk.seenBridge->"重看退潮  ·  先前的选择保留"
+                else->""
+            }
+        }
+        if(desk.beat.roots&&desk.beat.physical){
+            val h=desk.ear
+            val sound=when(desk.beat){
+                Beat.LANTERN->when{h.docked->"clink";h.trail->"bud";h.pulled->"wood";else->""}
+                Beat.UNWRAP->if(h.pulled)"felt" else ""
+                else->if(h.pulled)"hawser" else if(h.stable&&!desk.braced)"wood" else ""
+            }
+            if(sound.isNotEmpty()&&sound!=rootCue)cue(sound,if(sound=="clink").86f else -.52f)
+            rootCue=sound
+            handHint=h.hint(desk.beat,desk.braced)
+        }
+        if(desk.beat.finale&&desk.beat.physical){
+            val h=desk.token
+            handHint=h.guide(desk.beat)
+            val contact=when{
+                !h.busy->""
+                h.ready->if(desk.beat==Beat.STAMP)"press" else "clink"
+                desk.beat==Beat.DIVIDE&&h.item(0)!=null&&h.item(1)!=null->"felt"
+                else->"wood"
+            }
+            if(contact!=""&&contact!=rootCue&&(contact!="wood"||rootCue==""))
+                cue(contact,h.item()?.x?:h.item(1)?.x?:0f)
+            rootCue=contact
+        }
+        held=desk.holding;snapped=desk.aligned||desk.leaves.ready
+        back=held&&(desk.rotation*V(y=1f)).y<0f
+        if(side!=desk.owner||lastFace!=back){
+            side=desk.owner;lastFace=back
+            Log.i(TAG,"hold=$side back=$back")
+        }
+        if(key!=desk.beat){
+            key=desk.beat;age=0f
+            startRite()
+            when(key){
+                Beat.OPEN->cue("wood")
+                Beat.INK,Beat.TAKE,Beat.PROOF,Beat.WITNESS->cue("paper")
+                Beat.POOL->cue("water")
+                Beat.TRUST->cue("clink",-.55f)
+                Beat.SLIP->cue("crack",.15f)
+                Beat.NAME->cue("star",.61f)
+                else->Unit
+            }
+            rev++
+            persist()
+            Log.i(TAG,"beat=$key")
+        }
+    }
+    fun draw(dt:Float){
+        if(!centered&&head!=null)center()
+        t+=dt;age+=dt
+        val now=SystemClock.uptimeMillis()
+        desk.clock(now);sync()
+        val path=motion
+        if(path!=null){
+            // Motion advances in animation time. Rendering pauses do not
+            // represent missing sensor samples in this local demonstration.
+            val frame=path.next(dt)
+            feed(frame,path.stamp)
+            if(path.finished){
+                cancel();Log.i(TAG,"finished "+path.key+" -> "+desk.beat)
+            }
+        }else if(last!=0L&&now-last>180)cancel()
+        desk.tick(path?.stamp?:now,dt);sync()
+        if(key.timed)age=max(0f,(SystemClock.uptimeMillis()-desk.rite.begin)*.001f)
+        if(key==Beat.SHORE){
+            val a=((age-.6f)/3.45f).coerceIn(0f,1f)
+            val sea=sin(a*HALF_TURN*.5f)
+            val air=cos(a*HALF_TURN*.5f).coerceAtLeast(0f)
+            sounds.setVolume(roomSound,.53f*sea,.41f*sea)
+            if(fadingAir!=0)sounds.setVolume(fadingAir,.42f*air,.56f*air)
+        }
+        if(key==Beat.CHANT){
+            remaining=((desk.rite.deadline-now+99)/100).toInt().coerceIn(0,55)
+            raising=desk.rite.lift>.28f
+        }
+        if((key==Beat.ECHO||key==Beat.AGAIN||key==Beat.ONCE)&&age>=.395f&&!sneezed){
+            sneezed=true;cue("sneeze",if(key==Beat.ECHO)-.88f else .31f)
+        }
+        pages.enabled=key<Beat.POOL
+        val dawn=key==Beat.RISE&&age<.9f
+        pool.draw(desk,t,age,dt,dawn)
+        altar.draw(desk,t,age,dt)
+        bridge.draw(desk,t,age,dt)
+        hollow.draw(desk,t,age,dt)
+        boats.draw(desk,t,age,dt)
+        if(key==Beat.RING){
+            if(accent==0&&age>=.21f){cue("rootbell");accent++}
+            if(accent==1&&age>=.73f){cue("voice-ring");accent++}
+        }
+        if(key.roots&&key in Beat.LANTERN..Beat.TOLL&&age>.71f+1.67f*accent){
+            cue("throb",.5f);accent++
+        }
+        val f=if(desk.holding)1f else 1-exp(-dt*24)
+        fold+=(desk.turn-fold)*f;pull+=(desk.give-pull)*f;peel+=(desk.peel-peel)*f
+        pages.at(V(0f,.012f,-.34f*(1-pull)))
+        obj("cover").at(V(0f,.167f),rz((fold-1)*HALF_TURN))
+        obj("halo").enabled=key==Beat.INK
+        if(key==Beat.INK)obj("halo").at(desk.ink,s=1f-.35f*desk.progress)
+        obj("ticket").enabled=key>=Beat.TAKE
+        obj("ticket").at(desk.paper,desk.rotation)
+        obj("marks").enabled=key==Beat.FIT&&!snapped
+        obj("blank").enabled=key>=Beat.FIT
+        val ticketHeight=desk.paper.y-.17f
+        ticketShade.enabled=key>=Beat.TAKE&&ticketHeight<.91f&&abs(desk.paper.x)<1.29f&&abs(desk.paper.z)<.68f
+        if(ticketShade.enabled){
+            val size=1f-.42f*ticketHeight
+            val p=desk.paper
+            ticketShade.at(V(p.x-.16f*ticketHeight,.177f,p.z+.012f),s=.80f*size,sy=1f,sz=.30f*size)
+        }
+        var hinge=V(.191f,.186f,.181f)
+        for((i,band) in bands.withIndex()){
+            val bend=if(desk.holding&&key==Beat.PEEL)desk.curl.angle(i)
+                else bendsAtRelease[i]+(stripAngle(peel,i)-bendsAtRelease[i])*f
+            bendsAtRelease[i]=bend
+            band.enabled=peel<.999f
+            if(band.enabled)band.at(hinge,rz(bend))
+            hinge+=rz(bend)*V(.583f/8)
+        }
+        foldShade.enabled=peel in .02f.. .96f||fold in .01f.. .985f
+        if(foldShade.enabled){
+            if(fold<.985f)foldShade.at(V(.55f*cos(fold*HALF_TURN),.168f,0f),s=.79f,sy=1f,sz=.91f)
+            else foldShade.at(V(hinge.x,.181f,.18f),s=.26f,sy=1f,sz=.27f)
+        }
+        obj("sparkle").at(V(.16f*sin(.69f*t),.006f*sin(1.32f*t),.065f*sin(t)))
+        obj("dapple").at(V(.074f*sin(.84f*t),.006f,1.78f+.05f*cos(t)),ry(.021f*sin(.79f*t)))
+        obj("boat").at(V(1.017f+.23f*sin(.34f*t),-1.333f+.033f*sin(t*1.9f),-6.14f),rz(.04f*sin(t)))
+        for(i in 0..2){
+            val id=i+1
+            val p=pivots[i]
+            val a=actors[i]
+            val follow=when{
+                key.finale&&held->if(key==Beat.DROP)null else desk.token.item()
+                key.roots&&held->desk.ear.pad(1)?:desk.ear.pad(0)
+                key.bridge&&id==2&&key==Beat.MOOR&&desk.trust==Beat.DISTANCE->null
+                key==Beat.MOOR&&held->if(id==3)hoist(desk.rope.lift)else stretch(desk.rope.tension)
+                key==Beat.FELT&&held->hem(desk.rope.fold)
+                key==Beat.PULSE&&held->silver
+                !held->null
+                key==Beat.FIT->desk.paper
+                key==Beat.JOIN->desk.leaves.blades[if(id==1)0 else 1].seam
+                key==Beat.SIGHT&&id==3->null
+                else->watchPoint(key,desk.progress)
+            }
+            a.tick(key,age,t,dt,follow,desk.rite.side,desk)
+            // Visually separate an interrupted line from the next gesture.
+            val startle=if(key==Beat.CUT)(age-i*.148f).let{if(it in 0f.. .44f)sin(HALF_TURN*it/.44f) else 0f} else 0f
+            val nod=.045f*a.speech-.107f*startle
+            val whisper=if(id==2&&key in Beat.INVITE..Beat.CONFIDE)(1-exp(-age*3.5f)) else 0f
+            val lean=if(key==Beat.CUT||key==Beat.ECHO)when(id){
+                1->-.054f*max(0f,-a.arm)
+                2->-.068f*a.arm
+                else->.061f*startle
+            } else .098f*whisper
+            heads[i].at(V(p[0]+lean,p[1]+a.breath-nod*.26f-.037f*whisper,p[2]+.088f*a.arm-.086f*startle+.107f*whisper),
+                ry(a.yaw+a.breath)*rx(a.pitch+nod+a.breath)*rz(a.cant+a.breath))
+            val gesture=when(i){
+                0->ry(-.47f*(1-pull)-min(0f,a.arm)*.94f)*rz(.41f*a.arm-.13f*(1-pull))
+                1->rx(-1.11f*a.arm+a.breath*2)*ry(.31f*a.arm)*rz(-.22f*a.arm)
+                else->rx(.31f*a.arm)*ry(-.14f*a.arm)*rz(-.11f+.39f*a.arm+a.breath)
+            }
+            obj("arm$id").at(V(p[7],p[8],p[9]),gesture)
+            val dx=a.gaze*if(id==3).045f else .028f
+            obj("eyes$id").at(V(dx,p[3]-.052f*a.down,.39f*abs(dx)),sy=a.lid)
+            obj("brows$id").at(V(y=a.lift*.058f,z=.012f*a.lift),rz(a.cant*.31f))
+            if(id==3)obj("white3").at(V(y=p[3]),sy=a.lid)
+            if(id==2){
+                val tremble=if(key==Beat.CUT||key==Beat.ECHO).32f*sin(age*16)*exp(-age*2) else 0f
+                obj("leaf2").at(V(p[10],p[11],p[12]),rz(.116f*a.gaze+a.breath+tremble)*ry(-.17f*a.gaze))
+            }
+            val shut=if(key==Beat.CUT&&id==1).24f else .52f
+            obj("mouth$id").at(V(p[4],p[5],p[6]),rz(-a.cant*.63f),1f-.22f*a.speech,shut+1.87f*a.speech+.34f*startle*(if(id==1)0 else 1),1f)
+        }
+    }
+    companion object{const val TAG="MossPier"}
+}

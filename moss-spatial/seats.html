@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>群山的乳名 · 分席试演</title>
+<style>
+body{margin:0;background:#103932;color:#f6e6be;font:19px/1.7 'Songti SC',serif}
+main{max-width:26rem;margin:8vh auto;padding:1.6rem}
+small,#status{font:15px/1.6 system-ui;color:#b3cbbc}
+h1{margin:.4em 0;font-size:44px;font-weight:500;letter-spacing:.08em}
+article{border-top:2px solid #b6a96f;min-height:10rem;padding:1.1em 0}
+#memory,#line,#private{text-wrap:balance}
+#private{color:#ffd798}button{font:inherit;border:1px solid #dec89b;color:inherit;background:none;padding:.52em 1.1em;margin:0 .5em .75em 0;cursor:pointer}
+button:first-child{background:#a53316;border-color:#ef9e66;color:#fff5de;transform:rotate(-1deg)}
+#exit{font-size:15px;border:none;text-decoration:underline}
+label{display:block;font-size:16px;color:#f7ce8c;margin:.6em 0}
+select{font:inherit;color:#163931;background:#fff0cc;display:block;width:100%;padding:.6em;margin-top:.2em}
+@media(max-width:520px){
+ main{margin:1.1em auto;padding:0 1.2em}
+ h1{margin:.15em 0;font-size:34px}
+ #memory{margin:.5em 0}
+ article{padding:.72em 0}
+ label{display:grid;grid-template-columns:5em 1fr;align-items:center;gap:.28em}
+ select{margin:0;min-width:0}
+}
+button:disabled{opacity:.46;cursor:auto}
+svg{float:right;width:94px;transform:rotate(9deg)}
+</style>
+<main>
+<svg viewBox="0 0 100 102" aria-hidden="true"><path fill="#d3b772" d="M5 87L13 49 41 20 91 6 82 37 68 46 80 45 50 72Z"/><path stroke="#103932" stroke-width="3" fill="none" d="M3 90 77 21M49 47 50 23M33 62 65 56M21 74 22 55"/></svg>
+<small>群山的乳名　／　春祭案卷</small>
+<h1 id="name"></h1><p id="memory"></p>
+<article><div id="line"></div><p id="private"></p><div id="buttons"></div></article>
+<span id="status"></span><button id="exit" hidden>交回木偶</button>
+</main>
+<script type="module">
+const el=id=>document.getElementById(id)
+let seated=false,busy=false,prev='',queued
+async function call(op='view',turn=''){
+  if(busy){if(op!=='view')queued=[op,turn];return}
+  busy=true
+  try{
+    const r=await fetch('/'+op,{method:'POST',headers:{Authorization:'Bearer '+location.hash.slice(1),'X-Turn':turn}})
+    if(!r.ok)throw Error(r.status===409?'这一拍已过，请核对桌上进度。':r.status===403?'请使用自己的席位链接。':'等小满入座后，再试一次。')
+    const v=await r.json()
+    if(op==='on')seated=true
+    if(op==='off')seated=false
+    el('status').textContent=seated?'已入席 · 仅自己可见':'本机分席试演'
+    const sig=JSON.stringify([seated,v])
+    if(prev===sig)return
+    prev=sig
+    el('name').textContent=v.name
+    el('memory').textContent=v.memory
+    el('line').textContent=seated?v.line:'入席后，轮到你时木偶会等你答复。'
+    el('private').textContent=seated?v.private||'':''
+    el('exit').hidden=!seated
+    el('buttons').replaceChildren()
+    if(seated&&v.form){
+      const btn=document.createElement('button')
+      btn.textContent='确认封存';btn.disabled=true
+      const fields=v.form.map(({name,options})=>{
+        const label=document.createElement('label'),choice=document.createElement('select')
+        label.textContent=name
+        choice.add(new Option('请选定',''))
+        for(const [i,s] of options)choice.add(new Option(s,String(i)))
+        choice.onchange=()=>{btn.disabled=fields.some(f=>f.value==='')}
+        label.append(choice);el('buttons').append(label)
+        return choice
+      })
+      btn.onclick=()=>{
+        const code=fields.length===1?fields[0].value:fields.map(f=>Number(f.value)+1).join('')
+        call('lock/'+code,v.turn)
+      }
+      el('buttons').append(btn)
+      return
+    }
+    for(const [i,label] of (seated?v.buttons||[]:['入席']).entries()){
+      const b=document.createElement('button')
+      b.textContent=label
+      b.onclick=()=>call(!seated?'on':i?'no':'yes',v.turn)
+      el('buttons').append(b)
+    }
+  }catch(e){el('status').textContent=e.message}
+  finally{busy=false;if(queued){const next=queued;queued=null;call(...next)}}
+}
+el('exit').onclick=()=>call('off')
+window.onhashchange=()=>location.reload()
+call()
+setInterval(()=>{if(seated||!prev)call()},1150)
+</script></html>

@@ -9,8 +9,8 @@ function sky(scene){
  })
  scene.fog=new T.FogExp2(0xffefd1,.027)
 }
-function ocean(scene){
- const pos=new T.PlaneGeometry(85,80,182,166)
+function ocean(scene,compact){
+ const pos=new T.PlaneGeometry(85,80,compact?86:182,compact?80:166)
  pos.rotateX(-PI/2)
  const water=new T.ShaderMaterial({
    uniforms:{time:{value:0},glint:{value:new T.Color()},dusk:{value:new T.Color()}},
@@ -181,9 +181,9 @@ function branches(p){
    bloom(limb,x,y,z+.131,range(.123,.209),0xfff3d5)
  }
 }
-export function harbour(scene){
+export function harbour(scene,{compact=false}={}){
  sky(scene)
- const {water,obj}=ocean(scene)
+ const {water,obj}=ocean(scene,compact)
  const far=group(scene);island(far);batch(far)
  far.name='islet'
  far.traverse(o=>{o.castShadow=o.receiveShadow=false})

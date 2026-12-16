@@ -1,0 +1,8 @@
+/.gradle/
+/.kotlin/
+/.idea/
+local.properties
+**/build/
+*.apk
+*.iml
+/app/src/main/assets/voice-*.wav

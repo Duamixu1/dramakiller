@@ -17,7 +17,8 @@ process.once('SIGTERM',stop)
 const checks=[
  ['story-test.mjs'],['ties-test.mjs'],['pacts-test.mjs'],['review-test.mjs'],['rules-test.mjs'],
  ['voice-test.mjs'],['print-test.mjs'],['dock-test.mjs'],['table-test.mjs'],['table-test.mjs',{INK_TRADE:'1'}],
- ['ink-test.mjs'],['acts-test.mjs'],['paths-test.mjs'],['test.mjs'],['test.mjs',{PACTS:'1'}],['test.mjs',{STILL:'1'}]
+ ['ink-test.mjs'],['acts-test.mjs'],['paths-test.mjs'],['pico-test.mjs'],['hands-test.mjs'],
+ ['test.mjs'],['test.mjs',{PACTS:'1'}],['test.mjs',{STILL:'1'}]
 ]
 async function run(file,flags={}){
  const started=Date.now()

@@ -391,7 +391,10 @@ try{
  await run('accept',false)
  await run('reject',true)
  assert.deepEqual(errors,[])
-}finally{await browser.close()}
-// As in test.mjs, a macOS Chrome helper may hold open the stderr pipe.
-console.log('码头四条路径完成，已关闭浏览器。')
+}finally{
+ // As in table-test, a macOS Chrome helper may hold open the stderr pipe
+ // after the browser process has exited. Bound only the cleanup, never test actions.
+ await Promise.race([browser.close(),new Promise(resolve=>setTimeout(resolve,5000))])
+}
+console.log('码头四条路径完成。')
 process.exit(process.exitCode??0)
