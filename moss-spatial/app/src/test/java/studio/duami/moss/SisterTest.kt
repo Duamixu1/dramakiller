@@ -7,7 +7,9 @@ import org.junit.Test
 class SisterTest {
     @Test fun theRecordedPausesStillFitTheBlinkAndBite(){
         for((line,at) in listOf("hello" to .69f,"bite" to .91f)){
-            val wav=java.io.File("src/main/assets/voice-$line.wav").readBytes()
+            val recording=java.io.File("src/main/assets/voice-$line.wav")
+            org.junit.Assume.assumeTrue("Optional local voice recording is absent", recording.isFile)
+            val wav=recording.readBytes()
             val curve=requireNotNull(VoiceCurve.read(wav))
             assertTrue(curve.at(at)<.15f)
             assertTrue((0..18).maxOf{curve.at(it*.025f)}>.4f)

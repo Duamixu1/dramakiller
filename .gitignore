@@ -6,3 +6,8 @@ node_modules/
 *.log
 playwright-report/
 test-results/
+
+/.gradle/
+/.kotlin/
+/local.properties
+/build/
